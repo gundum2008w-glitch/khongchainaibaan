@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1f2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Grocery Manager">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231f2937' width='100' height='100'/><text y='75' font-size='70' text-anchor='middle' x='50'>📦</text></svg>">
+    <title>จัดการของใช้ในบ้าน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #reader {
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        #reader video {
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen p-4">
+    <div id="app" class="max-w-6xl mx-auto"></div>
+    
+    <!-- Barcode Scanner Modal -->
+    <div id="scannerModal" class="hidden fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4">
+        <div class="bg-gray-800 rounded-2xl p-6 max-w-lg w-full border border-gray-700">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-white">สแกน Barcode</h3>
+                <button onclick="stopScanner()" class="text-red-400 hover:text-red-300 text-2xl">✕</button>
+            </div>
+            <div id="reader" class="mb-4"></div>
+            <div id="scanResult" class="hidden bg-green-900/30 border border-green-700 rounded-lg p-4 mb-4">
+                <div class="text-green-400 font-semibold mb-2">สแกนสำเร็จ!</div>
+                <div class="text-white" id="barcodeValue"></div>
+            </div>
+            <div class="text-sm text-gray-400 text-center">
+                วาง barcode ไว้หน้ากล้อง
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js')
+                .then(reg => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed'));
+        }
+
+        // State
+        let items = JSON.parse(localStorage.getItem('groceryItems')) || [
+            { id: 1, name: 'นม', amount: 2, price: 45, minAmount: 1, store: 'Costco', barcode: '' },
+            { id: 2, name: 'ไข่', amount: 0, price: 60, minAmount: 1, store: 'Walmart', barcode: '' },
+            { id: 3, name: 'ข้าว', amount: 5, price: 250, minAmount: 2, store: 'Costco', barcode: '' },
+        ];
+        
+        let currency = localStorage.getItem('currency') || 'CAD';
+        let stores = JSON.parse(localStorage.getItem('stores')) || ['Costco', 'Walmart', 'Dollarama'];
+        let copied = false;
+        let html5QrcodeScanner = null;
+
+        const currencySymbols = {
+            THB: '฿',
+            USD: '$',
+            CAD: 'C$'
+        };
+
+        const exchangeRates = {
+            THB: 1,
+            USD: 0.028,
+            CAD: 0.039
+        };
+
+        const reverseExchangeRates = {
+            THB: 1,
+            USD: 35.71,
+            CAD: 25.64
+        };
+
+        // Save to localStorage
+        function saveData() {
+            localStorage.setItem('groceryItems', JSON.stringify(items));
+            localStorage.setItem('currency', currency);
+            localStorage.setItem('stores', JSON.stringify(stores));
+        }
+
+        function convertPrice(priceInTHB) {
+            return (priceInTHB * exchangeRates[currency]).toFixed(2);
+        }
+
+        function getNeedToBuy() {
+            return items.filter(item => item.amount < item.minAmount);
+        }
+
+        function getTotalNeeded() {
+            return getNeedToBuy().reduce((sum, item) => sum + item.price, 0);
+        }
+
+        function getTotalInventory() {
+            return items.reduce((sum, item) => sum + (item.amount * item.price), 0);
+        }
+
+        function addItem() {
+            const name = document.getElementById('itemName').value;
+            const amount = document.getElementById('itemAmount').value;
+            const price = document.getElementById('itemPrice').value;
+            const minAmount = document.getElementById('itemMinAmount').value;
+            const store = document.getElementById('itemStore').value;
+
+            if (name && amount && price) {
+                const priceInTHB = parseFloat(price) * reverseExchangeRates[currency];
+                items.push({
+                    id: Date.now(),
+                    name: name,
+                    amount: parseFloat(amount),
+                    price: priceInTHB,
+                    minAmount: parseFloat(minAmount) || 1,
+                    store: store,
+                    barcode: ''
+                });
+                
+                document.getElementById('itemName').value = '';
+                document.getElementById('itemAmount').value = '';
+                document.getElementById('itemPrice').value = '';
+                document.getElementById('itemMinAmount').value = '';
+                
+                saveData();
+                render();
+            }
+        }
+
+        function removeItem(id) {
+            items = items.filter(item => item.id !== id);
+            saveData();
+            render();
+        }
+
+        function updateItem(id, field, value) {
+            items = items.map(item => 
+                item.id === id ? { ...item, [field]: parseFloat(value) || 0 } : item
+            );
+            saveData();
+            render();
+        }
+
+        function addStore() {
+            const newStore = document.getElementById('newStore').value;
+            if (newStore && !stores.includes(newStore)) {
+                stores.push(newStore);
+                document.getElementById('newStore').value = '';
+                saveData();
+                render();
+            }
+        }
+
+        function changeCurrency(newCurrency) {
+            currency = newCurrency;
+            saveData();
+            render();
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(items, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'grocery-list.json';
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        items = JSON.parse(e.target.result);
+                        saveData();
+                        render();
+                    } catch (error) {
+                        alert('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์');
+                    }
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        function generateShoppingText() {
+            const needToBuy = getNeedToBuy();
+            if (needToBuy.length === 0) return 'ไม่มีของที่ต้องซื้อ ✅';
+            
+            let text = '🛒 รายการของที่ต้องซื้อ\n';
+            text += '━━━━━━━━━━━━━━━━━━━━\n\n';
+            
+            needToBuy.forEach((item, index) => {
+                text += `${index + 1}. ${item.name} จำนวน ${item.minAmount - item.amount} ชิ้น ราคา: ${currencySymbols[currency]}${convertPrice(item.price)} (${item.store})\n`;
+            });
+            
+            text += '\n━━━━━━━━━━━━━━━━━━━━\n';
+            text += `💰 ยอดรวม: ${currencySymbols[currency]}${convertPrice(getTotalNeeded())}`;
+            
+            return text;
+        }
+
+        function copyToClipboard() {
+            const text = generateShoppingText();
+            navigator.clipboard.writeText(text).then(() => {
+                copied = true;
+                render();
+                setTimeout(() => {
+                    copied = false;
+                    render();
+                }, 2000);
+            });
+        }
+
+        // Barcode Scanner Functions
+        function openScanner() {
+            document.getElementById('scannerModal').classList.remove('hidden');
+            document.getElementById('scanResult').classList.add('hidden');
+            
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                {
+                    fps: 10,
+                    qrbox: { width: 250, height: 250 }
+                },
+                onScanSuccess,
+                onScanFailure
+            ).catch(err => {
+                console.error("Scanner error:", err);
+                alert("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตการใช้งานกล้อง");
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            document.getElementById('barcodeValue').textContent = `Barcode: ${decodedText}`;
+            document.getElementById('scanResult').classList.remove('hidden');
+            
+            // Auto-fill form with scanned barcode
+            document.getElementById('itemName').value = `สินค้า ${decodedText.slice(-6)}`;
+            
+            // Stop scanner after 2 seconds
+            setTimeout(() => {
+                stopScanner();
+            }, 2000);
+        }
+
+        function onScanFailure(error) {
+            // Silent - scanning in progress
+        }
+
+        function stopScanner() {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.stop().then(() => {
+                    html5QrcodeScanner = null;
+                    document.getElementById('scannerModal').classList.add('hidden');
+                }).catch(err => {
+                    console.error("Error stopping scanner:", err);
+                });
+            } else {
+                document.getElementById('scannerModal').classList.add('hidden');
+            }
+        }
+
+        function render() {
+            const needToBuy = getNeedToBuy();
+            const totalNeeded = getTotalNeeded();
+            const totalInventory = getTotalInventory();
+
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 mb-6 border border-gray-700">
+                    <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+                        <h1 class="text-3xl font-bold text-white flex items-center gap-2">
+                            <span style="font-size: 1.5rem;">📦</span> จัดการของใช้ในบ้าน
+                        </h1>
+                        <div class="flex gap-3 flex-wrap">
+                            <button onclick="exportData()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2 font-semibold text-sm">
+                                <span>⬇️</span> Export
+                            </button>
+                            <label class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold cursor-pointer text-sm">
+                                <span>⬆️</span> Import
+                                <input type="file" accept=".json" onchange="importData(event)" class="hidden">
+                            </label>
+                            <select onchange="changeCurrency(this.value)" class="px-4 py-2 bg-gray-700 border-2 border-gray-600 rounded-lg font-semibold text-white hover:bg-gray-600 transition text-sm">
+                                <option value="THB" ${currency === 'THB' ? 'selected' : ''}>THB (฿)</option>
+                                <option value="USD" ${currency === 'USD' ? 'selected' : ''}>USD ($)</option>
+                                <option value="CAD" ${currency === 'CAD' ? 'selected' : ''}>CAD (C$)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                        <div class="bg-gradient-to-r from-green-600 to-green-700 rounded-xl p-4 text-white shadow-lg">
+                            <div class="text-sm opacity-90">มูลค่าของในบ้านทั้งหมด</div>
+                            <div class="text-3xl font-bold mt-1">
+                                ${currencySymbols[currency]}${convertPrice(totalInventory)}
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-r from-orange-600 to-orange-700 rounded-xl p-4 text-white shadow-lg">
+                            <div class="text-sm opacity-90">ยอดที่ต้องซื้อเพิ่ม</div>
+                            <div class="text-3xl font-bold mt-1">
+                                ${currencySymbols[currency]}${convertPrice(totalNeeded)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-700 rounded-xl p-4 mb-6 border border-gray-600">
+                        <div class="flex justify-between items-center mb-3">
+                            <h2 class="text-xl font-semibold text-white">เพิ่มรายการใหม่</h2>
+                            <button onclick="openScanner()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 font-semibold text-sm">
+                                <span>📷</span> Scan Barcode
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-6 gap-3 mb-3">
+                            <input type="text" id="itemName" placeholder="ชื่อรายการ" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
+                            <input type="number" id="itemAmount" placeholder="จำนวน" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
+                            <input type="number" step="0.01" id="itemPrice" placeholder="ราคา (${currencySymbols[currency]})" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
+                            <input type="number" id="itemMinAmount" placeholder="จำนวนขั้นต่ำ" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
+                            <select id="itemStore" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white">
+                                ${stores.map(store => `<option value="${store}">${store}</option>`).join('')}
+                            </select>
+                            <button onclick="addItem()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2 font-semibold">
+                                <span>➕</span> เพิ่ม
+                            </button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="newStore" placeholder="เพิ่มร้านค้าใหม่..." onkeypress="if(event.key==='Enter') addStore()" class="flex-1 px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-green-500 focus:outline-none text-white placeholder-gray-400">
+                            <button onclick="addStore()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 font-semibold">
+                                <span>➕</span> เพิ่มร้าน
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 border border-gray-700">
+                        <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-2">
+                            <span style="font-size: 1.5rem;">📦</span> รายการของในบ้าน
+                        </h2>
+                        <div class="space-y-2">
+                            ${items.length === 0 ? '<div class="text-center py-8 text-gray-400">ยังไม่มีรายการ<br>ลองสแกน barcode หรือเพิ่มรายการด้านบน</div>' : items.map((item, index) => {
+                                const needsToBuy = item.amount < item.minAmount;
+                                return `
+                                    <div class="flex items-center gap-3 p-2 rounded-lg ${needsToBuy ? 'bg-red-900/30 border border-red-700' : 'bg-gray-700/50 hover:bg-gray-700'} transition">
+                                        <span class="text-gray-400 font-mono text-sm w-6">${index + 1}.</span>
+                                        <span class="font-semibold flex-1 ${needsToBuy ? 'text-red-400' : 'text-white'}">${item.name}</span>
+                                        <div class="flex items-center gap-2 text-sm">
+                                            <span class="text-gray-400">จำนวน:</span>
+                                            <input type="number" value="${item.amount}" onchange="updateItem(${item.id}, 'amount', this.value)" class="w-16 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
+                                        </div>
+                                        <div class="flex items-center gap-2 text-sm">
+                                            <span class="text-gray-400">ขั้นต่ำ:</span>
+                                            <input type="number" value="${item.minAmount}" onchange="updateItem(${item.id}, 'minAmount', this.value)" class="w-16 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
+                                        </div>
+                                        <div class="flex items-center gap-2 text-sm">
+                                            <span class="text-gray-400">ราคา:</span>
+                                            <input type="number" step="0.01" value="${item.price}" onchange="updateItem(${item.id}, 'price', this.value)" class="w-20 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
+                                            <span class="text-blue-400 font-semibold">(${currencySymbols[currency]}${convertPrice(item.price)})</span>
+                                        </div>
+                                        <button onclick="removeItem(${item.id})" class="text-red-400 hover:text-red-300 hover:bg-red-900/30 p-1 rounded transition">
+                                            🗑️
+                                        </button>
+                                        ${needsToBuy ? '<span class="text-red-400 text-xs font-semibold">ต้องซื้อเพิ่ม!</span>' : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 border border-gray-700">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                                <span style="font-size: 1.5rem;">🛒</span> รายการที่ต้องซื้อ
+                            </h2>
+                            <button onclick="copyToClipboard()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 font-semibold">
+                                ${copied ? '<span>✅</span> คัดลอกแล้ว!' : '<span>📋</span> คัดลอก'}
+                            </button>
+                        </div>
+                        
+                        ${needToBuy.length === 0 ? `
+                            <div class="text-center py-12">
+                                <div class="text-6xl mb-4">✅</div>
+                                <div class="text-xl text-gray-400 font-semibold">ของครบทุกอย่าง!</div>
+                            </div>
+                        ` : `
+                            <div class="space-y-3 mb-4">
+                                ${needToBuy.map((item, index) => `
+                                    <div class="bg-orange-900/30 rounded-lg p-3 border-2 border-orange-700">
+                                        <div class="flex items-center gap-2 text-white flex-wrap">
+                                            <span class="font-mono text-sm">${index + 1}.</span>
+                                            <span class="font-semibold">${item.name}</span>
+                                            <span class="text-gray-400">จำนวน</span>
+                                            <span class="font-semibold">${item.minAmount - item.amount}</span>
+                                            <span class="text-gray-400">ชิ้น</span>
+                                            <span class="text-gray-400">ราคา:</span>
+                                            <span class="text-orange-400 font-bold">${currencySymbols[currency]}${convertPrice(item.price)}</span>
+                                            <span class="text-gray-400">(${item.store})</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            
+                            <div class="bg-gray-700 rounded-lg p-4 border border-gray-600 mb-4">
+                                <div class="text-sm text-gray-400 mb-2">📋 ข้อความสำหรับคัดลอก:</div>
+                                <pre class="text-sm text-gray-300 whitespace-pre-wrap font-mono bg-gray-800 p-3 rounded border border-gray-600">${generateShoppingText()}</pre>
+                            </div>
+                            
+                            <div class="bg-gradient-to-r from-orange-600 to-red-600 rounded-lg p-4 text-white">
+                                <div class="text-sm opacity-90">ยอดรวมที่ต้องจ่าย</div>
+                                <div class="text-3xl font-bold mt-1">
+                                    ${currencySymbols[currency]}${convertPrice(totalNeeded)}
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        render();
+    </script>
+</body>
+</html>

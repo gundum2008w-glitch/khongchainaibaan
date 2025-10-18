@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "name": "นม",
+    "amount": 2,
+    "price": 45,
+    "minAmount": 1,
+    "store": "Costco"
+  },
+  {
+    "id": 2,
+    "name": "ไข่",
+    "amount": 0,
+    "price": 60,
+    "minAmount": 1,
+    "store": "Walmart"
+  },
+  {
+    "id": 3,
+    "name": "ข้าว",
+    "amount": 5,
+    "price": 250,
+    "minAmount": 2,
+    "store": "Costco"
+  }
+]
