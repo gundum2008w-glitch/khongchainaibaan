@@ -1,437 +1,616 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1f2937">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Grocery Manager">
-    <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231f2937' width='100' height='100'/><text y='75' font-size='70' text-anchor='middle' x='50'>📦</text></svg>">
-    <title>จัดการของใช้ในบ้าน</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-        #reader {
-            width: 100%;
-            max-width: 500px;
-            margin: 0 auto;
-        }
-        #reader video {
-            border-radius: 0.5rem;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ของใช้ในบ้าน">
+<meta name="theme-color" content="#0b1120">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<title>ของใช้ในบ้าน</title>
+<style>
+:root{
+  --bg:#0b1120;--card:#111827;--card2:#1f2937;--line:#334155;--text:#f8fafc;--muted:#94a3b8;
+  --blue:#3b82f6;--green:#16a34a;--orange:#ea580c;--red:#ef4444;--purple:#9333ea;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Sukhumvit Set","Thonburi","Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+body.lock{overflow:hidden}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit;font-size:16px} /* 16px stops iOS zoom-on-focus */
+
+/* Top bar */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(10px + var(--st)) 16px 10px;background:rgba(11,17,32,.92);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topbar h1{margin:0;font-size:20px;font-weight:700;white-space:nowrap}
+.cur{appearance:none;-webkit-appearance:none;background:var(--card2);color:var(--text);border:1px solid var(--line);
+  border-radius:10px;padding:7px 12px;font-weight:600;font-size:15px}
+
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{border-radius:16px;padding:12px 14px;color:#fff}
+.stat small{display:block;font-size:12px;opacity:.9}
+.stat b{display:block;font-size:22px;margin-top:2px}
+.g{background:linear-gradient(135deg,#16a34a,#15803d)}
+.o{background:linear-gradient(135deg,#ea580c,#c2410c)}
+.b{background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+.p{background:linear-gradient(135deg,#9333ea,#7e22ce)}
+.full{grid-column:1/-1}
+
+/* Toolbar */
+.search{width:100%;padding:11px 14px;background:var(--card2);border:1px solid var(--line);border-radius:12px;color:var(--text);
+  -webkit-appearance:none;appearance:none}
+.chips{display:flex;gap:8px;margin:10px 0 12px;flex-wrap:wrap}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Rows */
+.row{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;background:var(--card2);border:1px solid transparent;
+  border-radius:14px;margin-bottom:8px}
+.row.low{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.55)}
+.row-main{flex:1;min-width:0}
+.name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.low .name{color:#fca5a5}
+.idx{color:var(--muted);font-weight:400;font-size:13px;margin-right:4px}
+.meta{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.stepper{display:flex;align-items:center;background:var(--bg);border-radius:12px;flex-shrink:0}
+.stepper button{width:40px;height:40px;border:none;background:none;color:var(--text);font-size:22px;line-height:1}
+.qty{min-width:46px;text-align:center;font-weight:700;font-size:15px;line-height:1.1}
+.qty small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
+
+/* Shopping */
+.store-h{font-size:13px;color:var(--muted);margin:14px 4px 6px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;font-weight:700;color:#fff}
+.row.shop{cursor:pointer}
+.row.done{opacity:.55}
+.row.done .check{background:var(--green);border-color:var(--green)}
+.row.done .name{text-decoration:line-through}
+.price{font-weight:700;color:#fdba74;white-space:nowrap}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+details{margin-top:12px;background:var(--card2);border-radius:12px;padding:10px 12px}
+summary{color:var(--muted);font-size:14px}
+pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-family:inherit}
+
+/* Buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:13px;border:none;border-radius:12px;
+  color:#fff;font-size:16px;font-weight:600;margin-top:10px}
+.actions .btn{margin-top:0}
+.btn.blue{background:var(--blue)}.btn.green{background:var(--green)}.btn.purple{background:var(--purple)}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn.danger{background:transparent;border:1px solid rgba(239,68,68,.6);color:#fca5a5}
+
+/* Panels */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.panel h3{margin:0 0 10px;font-size:16px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:15px;color:#cbd5e1}
+.line b{color:var(--text)}
+.up{color:#f87171;font-weight:600}.down{color:#4ade80;font-weight:600}
+.bar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#a855f7);border-radius:99px}
+.hist{background:var(--card2);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.hist-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hist .meta{white-space:normal}
+.icon-btn{background:none;border:none;font-size:18px;padding:4px 6px}
+.empty{text-align:center;color:var(--muted);padding:40px 10px;line-height:1.7}
+.empty.big{font-size:20px}.empty.big span{font-size:56px}
+
+/* Settings tags */
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tagx{display:flex;align-items:center;gap:4px;background:var(--card2);border-radius:999px;padding:6px 6px 6px 12px;font-size:14px}
+.tagx button{background:none;border:none;color:var(--muted);font-size:16px;padding:0 6px}
+.add-line{display:flex;gap:8px}
+.add-line input{flex:1}
+.add-line .btn{width:auto;margin:0;padding:0 16px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 10px;line-height:1.5}
+
+/* Form */
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.add-line input,.rec-inputs input{width:100%;padding:12px;background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;color:var(--text);-webkit-appearance:none;appearance:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Bottom sheet */
+.backdrop{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s}
+.backdrop.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:720px;margin:0 auto;max-height:92vh;max-height:92dvh;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;background:var(--card);border-radius:20px 20px 0 0;
+  padding:8px 16px calc(20px + var(--sb));transform:translateY(100%);transition:transform .25s ease}
+.backdrop.open .sheet{transform:translateY(0)}
+.grab{width:40px;height:5px;background:var(--line);border-radius:9px;margin:4px auto 12px}
+.sheet h3{margin:0 0 14px;font-size:19px}
+
+/* Record sheet */
+.rec{background:var(--card2);border-radius:12px;padding:10px 12px;margin-bottom:8px;border:1px solid transparent}
+.rec.on{border-color:var(--green)}
+.rec-top{display:flex;align-items:center;gap:10px}
+.rec-top input{width:22px;height:22px;accent-color:var(--green)}
+.rec-inputs{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.rec.on .rec-inputs{display:grid}
+.rec-inputs span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.rec-sum{position:sticky;bottom:-20px;background:var(--card);padding:12px 0 0;display:flex;justify-content:space-between;align-items:center;font-size:16px}
+.rec-sum b{font-size:22px;color:#4ade80}
+
+/* FAB + tab bar */
+.fab{position:fixed;right:18px;bottom:calc(78px + var(--sb));z-index:30;width:58px;height:58px;border-radius:50%;border:none;
+  background:var(--blue);color:#fff;font-size:32px;line-height:1;box-shadow:0 8px 24px rgba(37,99,235,.5);
+  display:flex;align-items:center;justify-content:center}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);
+  padding:6px 4px calc(6px + var(--sb));background:rgba(17,24,39,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line)}
+.tab{position:relative;background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:11px;padding:4px 0}
+.tab .ic{font-size:22px;line-height:1.1;filter:grayscale(1);opacity:.7}
+.tab.active{color:#fff}.tab.active .ic{filter:none;opacity:1}
+.badge{position:absolute;top:0;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;font-weight:700;
+  min-width:18px;height:18px;border-radius:9px;padding:0 5px;display:flex;align-items:center;justify-content:center}
+
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translate(-50%,20px);z-index:60;background:#f8fafc;color:#0b1120;
+  padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
 </head>
-<body class="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen p-4">
-    <div id="app" class="max-w-6xl mx-auto"></div>
-    
-    <!-- Barcode Scanner Modal -->
-    <div id="scannerModal" class="hidden fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4">
-        <div class="bg-gray-800 rounded-2xl p-6 max-w-lg w-full border border-gray-700">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-xl font-bold text-white">สแกน Barcode</h3>
-                <button onclick="stopScanner()" class="text-red-400 hover:text-red-300 text-2xl">✕</button>
-            </div>
-            <div id="reader" class="mb-4"></div>
-            <div id="scanResult" class="hidden bg-green-900/30 border border-green-700 rounded-lg p-4 mb-4">
-                <div class="text-green-400 font-semibold mb-2">สแกนสำเร็จ!</div>
-                <div class="text-white" id="barcodeValue"></div>
-            </div>
-            <div class="text-sm text-gray-400 text-center">
-                วาง barcode ไว้หน้ากล้อง
-            </div>
-        </div>
+<body>
+<header class="topbar">
+  <h1>📦 ของใช้ในบ้าน</h1>
+  <select id="cur" class="cur" onchange="setCurrency(this.value)" aria-label="สกุลเงิน">
+    <option value="CAD">C$ CAD</option>
+    <option value="THB">฿ THB</option>
+    <option value="USD">$ USD</option>
+  </select>
+</header>
+
+<main id="view"></main>
+
+<button id="fab" class="fab" onclick="openItemSheet(0)" aria-label="เพิ่มรายการ">+</button>
+
+<nav class="tabbar">
+  <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>คลังของ</button>
+  <button class="tab" data-tab="shopping" onclick="setTab('shopping')"><span class="ic">🛒</span>ต้องซื้อ<span id="badge" class="badge" hidden></span></button>
+  <button class="tab" data-tab="expense" onclick="setTab('expense')"><span class="ic">📊</span>ค่าใช้จ่าย</button>
+  <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="ic">⚙️</span>ตั้งค่า</button>
+</nav>
+
+<div id="backdrop" class="backdrop" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+// ---------- Data ----------
+const RATES = { THB: 1, USD: 0.028, CAD: 0.039 };   // base currency = THB (same as earlier versions)
+const SYM = { THB: '฿', USD: '$', CAD: 'C$' };
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+
+let items = load('groceryItems') || [
+  { id: 1, name: 'นม', amount: 2, price: 45, minAmount: 1, store: 'Costco', unit: 'ขวด' },
+  { id: 2, name: 'ไข่', amount: 0, price: 60, minAmount: 1, store: 'Walmart', unit: 'ถาด' },
+  { id: 3, name: 'ข้าว', amount: 5, price: 250, minAmount: 2, store: 'Costco', unit: 'ถุง' }
+];
+let currency = localStorage.getItem('currency') || 'CAD';
+if (!RATES[currency]) currency = 'CAD';
+let stores = load('stores') || ['Costco', 'Walmart', 'Dollarama'];
+let units = load('units') || ['ชิ้น', 'ถาด', 'ฟอง', 'ขวด', 'ถุง', 'กล่อง', 'แพ็ค', 'กระป๋อง'];
+let shopHistory = load('shoppingHistory') || [];
+items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
+
+let tab = 'inventory', filter = 'all', query = '';
+let picked = {};
+
+function save() {
+  try {
+    localStorage.setItem('groceryItems', JSON.stringify(items));
+    localStorage.setItem('currency', currency);
+    localStorage.setItem('stores', JSON.stringify(stores));
+    localStorage.setItem('units', JSON.stringify(units));
+    localStorage.setItem('shoppingHistory', JSON.stringify(shopHistory));
+  } catch (e) { toast('บันทึกข้อมูลไม่สำเร็จ'); }
+}
+
+// ---------- Helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = thb => SYM[currency] + (thb * RATES[currency]).toFixed(2);
+const toBase = v => (parseFloat(v) || 0) / RATES[currency];
+const fromBase = thb => +(thb * RATES[currency]).toFixed(2);
+const need = i => Math.max(i.minAmount - i.amount, 0);
+const lowItems = () => items.filter(i => i.amount < i.minAmount);
+const opts = (list, sel) => (list.includes(sel) ? list : [sel, ...list]).map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ---------- Navigation ----------
+function setTab(t) { tab = t; window.scrollTo(0, 0); render(); }
+function setCurrency(c) { currency = c; save(); render(); }
+function setFilter(f) { filter = f; render(); }
+
+function render() {
+  $('cur').value = currency;
+  const views = { inventory: viewInventory, shopping: viewShopping, expense: viewExpense, settings: viewSettings };
+  $('view').innerHTML = views[tab]();
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $('fab').style.display = tab === 'inventory' ? 'flex' : 'none';
+  const n = lowItems().length, badge = $('badge');
+  badge.hidden = n === 0; badge.textContent = n;
+}
+
+// ---------- Inventory ----------
+function viewInventory() {
+  const total = items.reduce((s, i) => s + i.amount * i.price, 0);
+  const low = lowItems();
+  const needTotal = low.reduce((s, i) => s + need(i) * i.price, 0);
+  return `
+    <div class="stats">
+      <div class="stat g"><small>มูลค่าของในบ้าน</small><b>${money(total)}</b></div>
+      <div class="stat o"><small>ต้องซื้อเพิ่ม (${low.length})</small><b>${money(needTotal)}</b></div>
+    </div>
+    <input class="search" type="search" placeholder="🔍 ค้นหาของ..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML()">
+    <div class="chips">
+      <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">ทั้งหมด ${items.length}</button>
+      <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">ต้องซื้อ ${low.length}</button>
+    </div>
+    <div id="invList">${invListHTML()}</div>`;
+}
+
+function invListHTML() {
+  const q = query.trim().toLowerCase();
+  const list = items.filter(i => (filter === 'all' || i.amount < i.minAmount) && (!q || i.name.toLowerCase().includes(q)));
+  if (!list.length) return `<div class="empty">${items.length ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
+  return list.map(i => {
+    const low = i.amount < i.minAmount;
+    const n = items.indexOf(i) + 1;
+    return `<div class="row ${low ? 'low' : ''}">
+      <div class="row-main" onclick="openItemSheet(${i.id})">
+        <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${low ? '<span class="tag">หมด</span>' : ''}</div>
+        <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}</div>
+      </div>
+      <div class="stepper">
+        <button onclick="step(${i.id},-1)" aria-label="ลด">−</button>
+        <span class="qty">${i.amount}<small>${esc(i.unit)}</small></span>
+        <button onclick="step(${i.id},1)" aria-label="เพิ่ม">+</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function step(id, d) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  it.amount = Math.max(0, +(it.amount + d).toFixed(2));
+  save(); render();
+}
+
+function openItemSheet(id) {
+  const it = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0] };
+  openSheet(`
+    <h3>${id ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
+    <label class="field"><span>ชื่อรายการ</span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="field"><span>จำนวนที่มี</span><input id="f_amount" type="number" inputmode="decimal" value="${it.amount}"></label>
+      <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span>ราคา/หน่วย (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${id ? fromBase(it.price) : ''}"></label>
+      <label class="field"><span>จำนวนขั้นต่ำ</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
+    </div>
+    <label class="field"><span>ร้านค้า</span><select id="f_store">${opts(stores, it.store)}</select></label>
+    <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 บันทึก' : '➕ เพิ่มรายการ'}</button>
+    ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
+}
+
+function saveItem(id) {
+  const name = $('f_name').value.trim();
+  if (!name) { toast('กรุณาใส่ชื่อรายการ'); return; }
+  const min = parseFloat($('f_min').value);
+  const data = {
+    name,
+    amount: Math.max(0, parseFloat($('f_amount').value) || 0),
+    unit: $('f_unit').value,
+    price: toBase($('f_price').value),
+    minAmount: isNaN(min) ? 1 : Math.max(0, min),
+    store: $('f_store').value
+  };
+  if (id) Object.assign(items.find(x => x.id === id), data);
+  else items.push({ id: Date.now(), ...data });
+  save(); closeSheet(); render();
+  toast(id ? 'บันทึกแล้ว' : `เพิ่ม "${name}" แล้ว`);
+}
+
+function deleteItem(id) {
+  const it = items.find(x => x.id === id);
+  if (!confirm(`ลบ "${it.name}" ?`)) return;
+  items = items.filter(x => x.id !== id); delete picked[id];
+  save(); closeSheet(); render();
+}
+
+// ---------- Shopping list ----------
+function shoppingText() {
+  const low = lowItems();
+  if (!low.length) return 'ไม่มีของที่ต้องซื้อ ✅';
+  let t = '🛒 รายการของที่ต้องซื้อ\n━━━━━━━━━━━━━━━━━━━━\n\n';
+  low.forEach((i, n) => { t += `${n + 1}. ${i.name} จำนวน ${need(i)} ${i.unit} ราคา: ${money(need(i) * i.price)} (${i.store})\n`; });
+  t += `\n━━━━━━━━━━━━━━━━━━━━\n💰 ยอดรวม: ${money(low.reduce((s, i) => s + need(i) * i.price, 0))}`;
+  return t;
+}
+
+function viewShopping() {
+  const low = lowItems();
+  if (!low.length) return `<div class="empty big"><span>✅</span><br>ของครบทุกอย่าง!</div>
+    <button class="btn green" onclick="openRecordSheet()">🧾 บันทึกการช้อปอื่นๆ</button>`;
+  const total = low.reduce((s, i) => s + need(i) * i.price, 0);
+  const done = low.filter(i => picked[i.id]).length;
+  const byStore = {};
+  low.forEach(i => (byStore[i.store] = byStore[i.store] || []).push(i));
+  let n = 0;
+  return `
+    <div class="stats">
+      <div class="stat o"><small>ยอดประมาณการ</small><b>${money(total)}</b></div>
+      <div class="stat g"><small>หยิบแล้ว</small><b>${done} / ${low.length}</b></div>
+    </div>
+    <div class="hint">แตะรายการเพื่อติ๊กว่าหยิบใส่ตะกร้าแล้ว</div>
+    ${Object.entries(byStore).map(([store, list]) => `
+      <div class="store-h">🏪 ${esc(store)}</div>
+      ${list.map(i => `<div class="row shop ${picked[i.id] ? 'done' : ''}" onclick="togglePick(${i.id})">
+        <span class="check">${picked[i.id] ? '✓' : ''}</span>
+        <div class="row-main"><div class="name"><span class="idx">${++n}.</span>${esc(i.name)}</div>
+          <div class="meta">ซื้อ ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
+        <div class="price">${money(need(i) * i.price)}</div>
+      </div>`).join('')}`).join('')}
+    <div class="actions">
+      <button class="btn blue" onclick="copyText()">📋 คัดลอก</button>
+      ${navigator.share ? `<button class="btn purple" onclick="shareText()">📤 แชร์</button>` : ''}
+    </div>
+    <button class="btn green" onclick="openRecordSheet()">✅ บันทึกการช้อป${done ? ` (${done})` : ''}</button>
+    <details><summary>ดูข้อความสำหรับส่ง</summary><pre>${esc(shoppingText())}</pre></details>`;
+}
+
+function togglePick(id) { picked[id] = !picked[id]; render(); }
+
+async function copyText() {
+  const t = shoppingText();
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 99999);
+    document.execCommand('copy'); ta.remove();
+  }
+  toast('คัดลอกแล้ว ✅ วางใน LINE / Messenger ได้เลย');
+}
+
+async function shareText() {
+  try { await navigator.share({ text: shoppingText() }); } catch (e) { /* user cancelled */ }
+}
+
+// ---------- Record a shopping trip ----------
+function openRecordSheet() {
+  const sorted = [...items].sort((a, b) =>
+    (picked[b.id] ? 1 : 0) - (picked[a.id] ? 1 : 0) || (b.amount < b.minAmount) - (a.amount < a.minAmount));
+  if (!sorted.length) { toast('ยังไม่มีรายการของ'); return; }
+  openSheet(`
+    <h3>🧾 บันทึกการช้อป</h3>
+    <div class="hint">ติ๊กของที่ซื้อ แล้วใส่จำนวนและราคาจริง ระบบจะเพิ่มของเข้าคลังและบันทึกค่าใช้จ่ายให้</div>
+    <label class="field"><span>วันที่</span><input type="date" id="r_date" value="${todayStr()}"></label>
+    ${sorted.map(i => `<div class="rec ${picked[i.id] ? 'on' : ''}" id="rec_${i.id}">
+      <label class="rec-top"><input type="checkbox" ${picked[i.id] ? 'checked' : ''} onchange="recToggle(${i.id},this.checked)">
+        <span class="name">${esc(i.name)}</span></label>
+      <div class="rec-inputs">
+        <label><span>จำนวน (${esc(i.unit)})</span><input type="number" inputmode="decimal" id="rq_${i.id}" value="${need(i) || 1}" oninput="recTotal()"></label>
+        <label><span>ราคา/หน่วย (${SYM[currency]})</span><input type="number" inputmode="decimal" step="0.01" id="rp_${i.id}" value="${fromBase(i.price)}" oninput="recTotal()"></label>
+      </div></div>`).join('')}
+    <div class="rec-sum"><span>รวม</span><b id="r_total"></b></div>
+    <button class="btn green" onclick="saveRecord()">✅ บันทึก</button>`);
+  recTotal();
+}
+
+function recToggle(id, on) { $('rec_' + id).classList.toggle('on', on); recTotal(); }
+
+function recChecked() {
+  return items.filter(i => { const r = $('rec_' + i.id); return r && r.classList.contains('on'); });
+}
+
+function recTotal() {
+  const sum = recChecked().reduce((s, i) => s + (parseFloat($('rq_' + i.id).value) || 0) * (parseFloat($('rp_' + i.id).value) || 0), 0);
+  $('r_total').textContent = SYM[currency] + sum.toFixed(2);
+}
+
+function saveRecord() {
+  const bought = [];
+  let total = 0;
+  recChecked().forEach(i => {
+    const qty = parseFloat($('rq_' + i.id).value) || 0;
+    if (qty <= 0) return;
+    const price = toBase($('rp_' + i.id).value);
+    i.price = price;
+    i.amount = +(i.amount + qty).toFixed(2);
+    bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store });
+    total += price * qty;
+  });
+  if (!bought.length) { toast('กรุณาเลือกของที่ซื้อ'); return; }
+  const d = $('r_date').value;
+  const date = !d || d === todayStr() ? new Date() : new Date(d + 'T12:00:00');
+  shopHistory.push({ id: Date.now(), date: date.toISOString(), items: bought, total });
+  picked = {};
+  save(); closeSheet(); render();
+  toast(`บันทึกแล้ว ${money(total)}`);
+}
+
+// ---------- Expenses ----------
+function monthRecords(y, m) {
+  return shopHistory.filter(r => { const d = new Date(r.date); return d.getFullYear() === y && d.getMonth() === m; });
+}
+const sumOf = recs => recs.reduce((s, r) => s + r.total, 0);
+
+function viewExpense() {
+  const now = new Date();
+  const thisM = monthRecords(now.getFullYear(), now.getMonth());
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastM = monthRecords(prev.getFullYear(), prev.getMonth());
+  const cur = sumOf(thisM), last = sumOf(lastM);
+  const avg = thisM.length ? cur / thisM.length : 0;
+  const pct = last > 0 ? (cur - last) / last * 100 : null;
+
+  const counts = {};
+  thisM.forEach(r => r.items.forEach(it => counts[it.name] = (counts[it.name] || 0) + 1));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  const storeSum = {};
+  thisM.forEach(r => r.items.forEach(it => storeSum[it.store] = (storeSum[it.store] || 0) + it.price * it.quantity));
+
+  const months = [];
+  for (let k = 5; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+    months.push({ label: d.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }), v: sumOf(monthRecords(d.getFullYear(), d.getMonth())) });
+  }
+  const max = Math.max(...months.map(m => m.v), 0);
+
+  return `
+    <div class="hint" style="font-size:15px;color:#e2e8f0;font-weight:600">${now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })}</div>
+    <div class="stats">
+      <div class="stat b full"><small>💰 ยอดรวมเดือนนี้</small><b style="font-size:28px">${money(cur)}</b></div>
+      <div class="stat g"><small>🛒 จำนวนครั้ง</small><b>${thisM.length} ครั้ง</b></div>
+      <div class="stat p"><small>📈 เฉลี่ยต่อครั้ง</small><b>${money(avg)}</b></div>
     </div>
 
-    <script>
-        // Register Service Worker
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('service-worker.js')
-                .then(reg => console.log('Service Worker registered'))
-                .catch(err => console.log('Service Worker registration failed'));
-        }
+    <div class="panel"><h3>📊 เทียบเดือนที่แล้ว</h3>
+      <div class="line"><span>เดือนที่แล้ว</span><b>${money(last)}</b></div>
+      ${pct === null ? '' : `<div class="line"><span>เปลี่ยนแปลง</span><span class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}%</span></div>`}
+    </div>
 
-        // State
-        let items = JSON.parse(localStorage.getItem('groceryItems')) || [
-            { id: 1, name: 'นม', amount: 2, price: 45, minAmount: 1, store: 'Costco', barcode: '' },
-            { id: 2, name: 'ไข่', amount: 0, price: 60, minAmount: 1, store: 'Walmart', barcode: '' },
-            { id: 3, name: 'ข้าว', amount: 5, price: 250, minAmount: 2, store: 'Costco', barcode: '' },
-        ];
-        
-        let currency = localStorage.getItem('currency') || 'CAD';
-        let stores = JSON.parse(localStorage.getItem('stores')) || ['Costco', 'Walmart', 'Dollarama'];
-        let copied = false;
-        let html5QrcodeScanner = null;
+    <div class="panel"><h3>📈 6 เดือนล่าสุด</h3>
+      ${months.map(m => `<div class="line"><span>${m.label}</span><b>${money(m.v)}</b></div>
+        <div class="bar"><i style="width:${max ? m.v / max * 100 : 0}%"></i></div>`).join('')}
+    </div>
 
-        const currencySymbols = {
-            THB: '฿',
-            USD: '$',
-            CAD: 'C$'
-        };
+    ${Object.keys(storeSum).length ? `<div class="panel"><h3>🏪 แยกตามร้าน (เดือนนี้)</h3>
+      ${Object.entries(storeSum).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="line"><span>${esc(s)}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
 
-        const exchangeRates = {
-            THB: 1,
-            USD: 0.028,
-            CAD: 0.039
-        };
+    ${top.length ? `<div class="panel"><h3>🏆 ซื้อบ่อยที่สุด (เดือนนี้)</h3>
+      ${top.map(([name, c], k) => `<div class="line"><span>${k + 1}. ${esc(name)}</span><b>${c} ครั้ง</b></div>`).join('')}</div>` : ''}
 
-        const reverseExchangeRates = {
-            THB: 1,
-            USD: 35.71,
-            CAD: 25.64
-        };
+    <div class="panel"><h3>📝 ประวัติการช้อป</h3>
+      ${shopHistory.length ? shopHistory.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).map(r => `
+        <div class="hist">
+          <div class="hist-top">
+            <div><div class="name" style="font-size:15px">${new Date(r.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}</div>
+              <div class="meta">${r.items.length} รายการ</div></div>
+            <div style="display:flex;align-items:center;gap:4px"><span class="price" style="color:#4ade80">${money(r.total)}</span>
+              <button class="icon-btn" onclick="deleteRecord(${r.id})" aria-label="ลบ">🗑️</button></div>
+          </div>
+          <div class="meta" style="margin-top:6px">${r.items.map(it => `${esc(it.name)} ${it.quantity} ${esc(it.unit)}`).join(', ')}</div>
+        </div>`).join('') : '<div class="empty" style="padding:20px">ยังไม่มีประวัติ<br>กด "บันทึกการช้อป" ในแท็บต้องซื้อ</div>'}
+    </div>`;
+}
 
-        // Save to localStorage
-        function saveData() {
-            localStorage.setItem('groceryItems', JSON.stringify(items));
-            localStorage.setItem('currency', currency);
-            localStorage.setItem('stores', JSON.stringify(stores));
-        }
+function deleteRecord(id) {
+  if (!confirm('ลบประวัตินี้? (จำนวนของในคลังจะไม่ถูกเปลี่ยน)')) return;
+  shopHistory = shopHistory.filter(r => r.id !== id);
+  save(); render();
+}
 
-        function convertPrice(priceInTHB) {
-            return (priceInTHB * exchangeRates[currency]).toFixed(2);
-        }
+// ---------- Settings ----------
+function viewSettings() {
+  return `
+    <div class="panel"><h3>🏪 ร้านค้า</h3>
+      <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
+      <div class="add-line"><input id="newStore" placeholder="เพิ่มร้านใหม่ เช่น T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
+        <button class="btn green" onclick="addTo('stores','newStore')">เพิ่ม</button></div>
+    </div>
+    <div class="panel"><h3>📏 หน่วย</h3>
+      <div class="tags">${units.map((u, k) => `<span class="tagx">${esc(u)}<button onclick="removeFrom('units',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
+      <div class="add-line"><input id="newUnit" placeholder="เพิ่มหน่วยใหม่ เช่น โหล" onkeydown="if(event.key==='Enter')addTo('units','newUnit')">
+        <button class="btn green" onclick="addTo('units','newUnit')">เพิ่ม</button></div>
+    </div>
+    <div class="panel"><h3>💾 สำรองข้อมูล</h3>
+      <div class="hint">Export จะรวมทุกอย่าง: รายการของ ร้าน หน่วย และประวัติค่าใช้จ่าย บน iPhone เลือก "Save to Files" เพื่อเก็บใน iCloud Drive</div>
+      <div class="actions">
+        <button class="btn green" onclick="exportData()">⬇️ Export</button>
+        <label class="btn purple" style="margin:0">⬆️ Import<input type="file" accept=".json,application/json" onchange="importData(event)" hidden></label>
+      </div>
+    </div>
+    <div class="hint" style="text-align:center">อัตราแลกเปลี่ยนคงที่: 1 CAD ≈ ${(1 / RATES.CAD).toFixed(2)} ฿ · 1 USD ≈ ${(1 / RATES.USD).toFixed(2)} ฿</div>`;
+}
 
-        function getNeedToBuy() {
-            return items.filter(item => item.amount < item.minAmount);
-        }
+const lists = { get stores() { return stores; }, get units() { return units; } };
+function addTo(which, inputId) {
+  const v = $(inputId).value.trim();
+  if (!v) return;
+  if (lists[which].includes(v)) { toast('มีอยู่แล้ว'); return; }
+  lists[which].push(v); save(); render();
+}
+function removeFrom(which, k) {
+  if (lists[which].length <= 1) { toast('ต้องมีอย่างน้อย 1 รายการ'); return; }
+  if (!confirm(`ลบ "${lists[which][k]}" ?`)) return;
+  lists[which].splice(k, 1); save(); render();
+}
 
-        function getTotalNeeded() {
-            return getNeedToBuy().reduce((sum, item) => sum + item.price, 0);
-        }
+async function exportData() {
+  const json = JSON.stringify({ version: 2, items, stores, units, shoppingHistory: shopHistory, currency }, null, 2);
+  const name = `khongchai-backup-${todayStr()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
-        function getTotalInventory() {
-            return items.reduce((sum, item) => sum + (item.amount * item.price), 0);
-        }
+function importData(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (Array.isArray(d)) items = d;               // old format: items only
+      else {
+        if (Array.isArray(d.items)) items = d.items;
+        if (Array.isArray(d.stores)) stores = d.stores;
+        if (Array.isArray(d.units)) units = d.units;
+        if (Array.isArray(d.shoppingHistory)) shopHistory = d.shoppingHistory;
+        if (RATES[d.currency]) currency = d.currency;
+      }
+      items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
+      picked = {}; save(); render(); toast('นำเข้าข้อมูลแล้ว ✅');
+    } catch (err) { alert('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์'); }
+  };
+  r.readAsText(f);
+}
 
-        function addItem() {
-            const name = document.getElementById('itemName').value;
-            const amount = document.getElementById('itemAmount').value;
-            const price = document.getElementById('itemPrice').value;
-            const minAmount = document.getElementById('itemMinAmount').value;
-            const store = document.getElementById('itemStore').value;
+// ---------- Bottom sheet ----------
+function openSheet(html) {
+  $('sheetBody').innerHTML = html;
+  $('backdrop').classList.add('open');
+  document.body.classList.add('lock');
+  $('backdrop').querySelector('.sheet').scrollTop = 0;
+}
+function closeSheet() {
+  $('backdrop').classList.remove('open');
+  document.body.classList.remove('lock');
+}
 
-            if (name && amount && price) {
-                const priceInTHB = parseFloat(price) * reverseExchangeRates[currency];
-                items.push({
-                    id: Date.now(),
-                    name: name,
-                    amount: parseFloat(amount),
-                    price: priceInTHB,
-                    minAmount: parseFloat(minAmount) || 1,
-                    store: store,
-                    barcode: ''
-                });
-                
-                document.getElementById('itemName').value = '';
-                document.getElementById('itemAmount').value = '';
-                document.getElementById('itemPrice').value = '';
-                document.getElementById('itemMinAmount').value = '';
-                
-                saveData();
-                render();
-            }
-        }
-
-        function removeItem(id) {
-            items = items.filter(item => item.id !== id);
-            saveData();
-            render();
-        }
-
-        function updateItem(id, field, value) {
-            items = items.map(item => 
-                item.id === id ? { ...item, [field]: parseFloat(value) || 0 } : item
-            );
-            saveData();
-            render();
-        }
-
-        function addStore() {
-            const newStore = document.getElementById('newStore').value;
-            if (newStore && !stores.includes(newStore)) {
-                stores.push(newStore);
-                document.getElementById('newStore').value = '';
-                saveData();
-                render();
-            }
-        }
-
-        function changeCurrency(newCurrency) {
-            currency = newCurrency;
-            saveData();
-            render();
-        }
-
-        function exportData() {
-            const dataStr = JSON.stringify(items, null, 2);
-            const dataBlob = new Blob([dataStr], { type: 'application/json' });
-            const url = URL.createObjectURL(dataBlob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'grocery-list.json';
-            link.click();
-            URL.revokeObjectURL(url);
-        }
-
-        function importData(event) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        items = JSON.parse(e.target.result);
-                        saveData();
-                        render();
-                    } catch (error) {
-                        alert('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์');
-                    }
-                };
-                reader.readAsText(file);
-            }
-        }
-
-        function generateShoppingText() {
-            const needToBuy = getNeedToBuy();
-            if (needToBuy.length === 0) return 'ไม่มีของที่ต้องซื้อ ✅';
-            
-            let text = '🛒 รายการของที่ต้องซื้อ\n';
-            text += '━━━━━━━━━━━━━━━━━━━━\n\n';
-            
-            needToBuy.forEach((item, index) => {
-                text += `${index + 1}. ${item.name} จำนวน ${item.minAmount - item.amount} ชิ้น ราคา: ${currencySymbols[currency]}${convertPrice(item.price)} (${item.store})\n`;
-            });
-            
-            text += '\n━━━━━━━━━━━━━━━━━━━━\n';
-            text += `💰 ยอดรวม: ${currencySymbols[currency]}${convertPrice(getTotalNeeded())}`;
-            
-            return text;
-        }
-
-        function copyToClipboard() {
-            const text = generateShoppingText();
-            navigator.clipboard.writeText(text).then(() => {
-                copied = true;
-                render();
-                setTimeout(() => {
-                    copied = false;
-                    render();
-                }, 2000);
-            });
-        }
-
-        // Barcode Scanner Functions
-        function openScanner() {
-            document.getElementById('scannerModal').classList.remove('hidden');
-            document.getElementById('scanResult').classList.add('hidden');
-            
-            html5QrcodeScanner = new Html5Qrcode("reader");
-            
-            html5QrcodeScanner.start(
-                { facingMode: "environment" },
-                {
-                    fps: 10,
-                    qrbox: { width: 250, height: 250 }
-                },
-                onScanSuccess,
-                onScanFailure
-            ).catch(err => {
-                console.error("Scanner error:", err);
-                alert("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตการใช้งานกล้อง");
-            });
-        }
-
-        function onScanSuccess(decodedText, decodedResult) {
-            document.getElementById('barcodeValue').textContent = `Barcode: ${decodedText}`;
-            document.getElementById('scanResult').classList.remove('hidden');
-            
-            // Auto-fill form with scanned barcode
-            document.getElementById('itemName').value = `สินค้า ${decodedText.slice(-6)}`;
-            
-            // Stop scanner after 2 seconds
-            setTimeout(() => {
-                stopScanner();
-            }, 2000);
-        }
-
-        function onScanFailure(error) {
-            // Silent - scanning in progress
-        }
-
-        function stopScanner() {
-            if (html5QrcodeScanner) {
-                html5QrcodeScanner.stop().then(() => {
-                    html5QrcodeScanner = null;
-                    document.getElementById('scannerModal').classList.add('hidden');
-                }).catch(err => {
-                    console.error("Error stopping scanner:", err);
-                });
-            } else {
-                document.getElementById('scannerModal').classList.add('hidden');
-            }
-        }
-
-        function render() {
-            const needToBuy = getNeedToBuy();
-            const totalNeeded = getTotalNeeded();
-            const totalInventory = getTotalInventory();
-
-            const app = document.getElementById('app');
-            app.innerHTML = `
-                <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 mb-6 border border-gray-700">
-                    <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
-                        <h1 class="text-3xl font-bold text-white flex items-center gap-2">
-                            <span style="font-size: 1.5rem;">📦</span> จัดการของใช้ในบ้าน
-                        </h1>
-                        <div class="flex gap-3 flex-wrap">
-                            <button onclick="exportData()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2 font-semibold text-sm">
-                                <span>⬇️</span> Export
-                            </button>
-                            <label class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold cursor-pointer text-sm">
-                                <span>⬆️</span> Import
-                                <input type="file" accept=".json" onchange="importData(event)" class="hidden">
-                            </label>
-                            <select onchange="changeCurrency(this.value)" class="px-4 py-2 bg-gray-700 border-2 border-gray-600 rounded-lg font-semibold text-white hover:bg-gray-600 transition text-sm">
-                                <option value="THB" ${currency === 'THB' ? 'selected' : ''}>THB (฿)</option>
-                                <option value="USD" ${currency === 'USD' ? 'selected' : ''}>USD ($)</option>
-                                <option value="CAD" ${currency === 'CAD' ? 'selected' : ''}>CAD (C$)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                        <div class="bg-gradient-to-r from-green-600 to-green-700 rounded-xl p-4 text-white shadow-lg">
-                            <div class="text-sm opacity-90">มูลค่าของในบ้านทั้งหมด</div>
-                            <div class="text-3xl font-bold mt-1">
-                                ${currencySymbols[currency]}${convertPrice(totalInventory)}
-                            </div>
-                        </div>
-                        <div class="bg-gradient-to-r from-orange-600 to-orange-700 rounded-xl p-4 text-white shadow-lg">
-                            <div class="text-sm opacity-90">ยอดที่ต้องซื้อเพิ่ม</div>
-                            <div class="text-3xl font-bold mt-1">
-                                ${currencySymbols[currency]}${convertPrice(totalNeeded)}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-gray-700 rounded-xl p-4 mb-6 border border-gray-600">
-                        <div class="flex justify-between items-center mb-3">
-                            <h2 class="text-xl font-semibold text-white">เพิ่มรายการใหม่</h2>
-                            <button onclick="openScanner()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 font-semibold text-sm">
-                                <span>📷</span> Scan Barcode
-                            </button>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-6 gap-3 mb-3">
-                            <input type="text" id="itemName" placeholder="ชื่อรายการ" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
-                            <input type="number" id="itemAmount" placeholder="จำนวน" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
-                            <input type="number" step="0.01" id="itemPrice" placeholder="ราคา (${currencySymbols[currency]})" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
-                            <input type="number" id="itemMinAmount" placeholder="จำนวนขั้นต่ำ" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white placeholder-gray-400">
-                            <select id="itemStore" class="px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-blue-500 focus:outline-none text-white">
-                                ${stores.map(store => `<option value="${store}">${store}</option>`).join('')}
-                            </select>
-                            <button onclick="addItem()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2 font-semibold">
-                                <span>➕</span> เพิ่ม
-                            </button>
-                        </div>
-                        <div class="flex gap-2">
-                            <input type="text" id="newStore" placeholder="เพิ่มร้านค้าใหม่..." onkeypress="if(event.key==='Enter') addStore()" class="flex-1 px-4 py-2 bg-gray-800 border-2 border-gray-600 rounded-lg focus:border-green-500 focus:outline-none text-white placeholder-gray-400">
-                            <button onclick="addStore()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 font-semibold">
-                                <span>➕</span> เพิ่มร้าน
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 border border-gray-700">
-                        <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-                            <span style="font-size: 1.5rem;">📦</span> รายการของในบ้าน
-                        </h2>
-                        <div class="space-y-2">
-                            ${items.length === 0 ? '<div class="text-center py-8 text-gray-400">ยังไม่มีรายการ<br>ลองสแกน barcode หรือเพิ่มรายการด้านบน</div>' : items.map((item, index) => {
-                                const needsToBuy = item.amount < item.minAmount;
-                                return `
-                                    <div class="flex items-center gap-3 p-2 rounded-lg ${needsToBuy ? 'bg-red-900/30 border border-red-700' : 'bg-gray-700/50 hover:bg-gray-700'} transition">
-                                        <span class="text-gray-400 font-mono text-sm w-6">${index + 1}.</span>
-                                        <span class="font-semibold flex-1 ${needsToBuy ? 'text-red-400' : 'text-white'}">${item.name}</span>
-                                        <div class="flex items-center gap-2 text-sm">
-                                            <span class="text-gray-400">จำนวน:</span>
-                                            <input type="number" value="${item.amount}" onchange="updateItem(${item.id}, 'amount', this.value)" class="w-16 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
-                                        </div>
-                                        <div class="flex items-center gap-2 text-sm">
-                                            <span class="text-gray-400">ขั้นต่ำ:</span>
-                                            <input type="number" value="${item.minAmount}" onchange="updateItem(${item.id}, 'minAmount', this.value)" class="w-16 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
-                                        </div>
-                                        <div class="flex items-center gap-2 text-sm">
-                                            <span class="text-gray-400">ราคา:</span>
-                                            <input type="number" step="0.01" value="${item.price}" onchange="updateItem(${item.id}, 'price', this.value)" class="w-20 px-2 py-1 bg-gray-800 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white text-center">
-                                            <span class="text-blue-400 font-semibold">(${currencySymbols[currency]}${convertPrice(item.price)})</span>
-                                        </div>
-                                        <button onclick="removeItem(${item.id})" class="text-red-400 hover:text-red-300 hover:bg-red-900/30 p-1 rounded transition">
-                                            🗑️
-                                        </button>
-                                        ${needsToBuy ? '<span class="text-red-400 text-xs font-semibold">ต้องซื้อเพิ่ม!</span>' : ''}
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-
-                    <div class="bg-gray-800 rounded-2xl shadow-2xl p-6 border border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <h2 class="text-2xl font-bold text-white flex items-center gap-2">
-                                <span style="font-size: 1.5rem;">🛒</span> รายการที่ต้องซื้อ
-                            </h2>
-                            <button onclick="copyToClipboard()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 font-semibold">
-                                ${copied ? '<span>✅</span> คัดลอกแล้ว!' : '<span>📋</span> คัดลอก'}
-                            </button>
-                        </div>
-                        
-                        ${needToBuy.length === 0 ? `
-                            <div class="text-center py-12">
-                                <div class="text-6xl mb-4">✅</div>
-                                <div class="text-xl text-gray-400 font-semibold">ของครบทุกอย่าง!</div>
-                            </div>
-                        ` : `
-                            <div class="space-y-3 mb-4">
-                                ${needToBuy.map((item, index) => `
-                                    <div class="bg-orange-900/30 rounded-lg p-3 border-2 border-orange-700">
-                                        <div class="flex items-center gap-2 text-white flex-wrap">
-                                            <span class="font-mono text-sm">${index + 1}.</span>
-                                            <span class="font-semibold">${item.name}</span>
-                                            <span class="text-gray-400">จำนวน</span>
-                                            <span class="font-semibold">${item.minAmount - item.amount}</span>
-                                            <span class="text-gray-400">ชิ้น</span>
-                                            <span class="text-gray-400">ราคา:</span>
-                                            <span class="text-orange-400 font-bold">${currencySymbols[currency]}${convertPrice(item.price)}</span>
-                                            <span class="text-gray-400">(${item.store})</span>
-                                        </div>
-                                    </div>
-                                `).join('')}
-                            </div>
-                            
-                            <div class="bg-gray-700 rounded-lg p-4 border border-gray-600 mb-4">
-                                <div class="text-sm text-gray-400 mb-2">📋 ข้อความสำหรับคัดลอก:</div>
-                                <pre class="text-sm text-gray-300 whitespace-pre-wrap font-mono bg-gray-800 p-3 rounded border border-gray-600">${generateShoppingText()}</pre>
-                            </div>
-                            
-                            <div class="bg-gradient-to-r from-orange-600 to-red-600 rounded-lg p-4 text-white">
-                                <div class="text-sm opacity-90">ยอดรวมที่ต้องจ่าย</div>
-                                <div class="text-3xl font-bold mt-1">
-                                    ${currencySymbols[currency]}${convertPrice(totalNeeded)}
-                                </div>
-                            </div>
-                        `}
-                    </div>
-                </div>
-            `;
-        }
-
-        render();
-    </script>
+// ---------- Start ----------
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('service-worker.js').catch(() => {});
+}
+</script>
 </body>
 </html>
