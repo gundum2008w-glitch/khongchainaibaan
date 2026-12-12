@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="manifest" href="manifest.json">
-<script src="html5-qrcode.min.js"></script>
+<script src="zxing-reader.js"></script>
 <title>ของใช้ในบ้าน</title>
 <style>
 :root{
@@ -161,14 +161,17 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translate(-50%,20px);z-index:60;background:#f8fafc;color:#0b1120;
   padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.ver{font-size:11px;font-weight:600;color:var(--muted);background:var(--card2);border-radius:6px;padding:2px 6px;vertical-align:3px}
 
 /* Scanner */
 .toolbar{display:flex;gap:8px}
 .toolbar .search{flex:1}
 .scan-btn{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 14px;border:none;border-radius:12px;background:var(--purple);color:#fff;font-weight:600;font-size:15px}
 #reader{width:100%;min-height:240px;border-radius:14px;overflow:hidden;background:#000;position:relative}
-#reader video{width:100%!important;display:block;object-fit:cover}
-#reader img,#reader__dashboard{display:none!important}
+#reader video{width:100%;height:300px;display:block;object-fit:cover}
+.aim{position:absolute;left:7.5%;right:7.5%;top:50%;height:46%;transform:translateY(-50%);border:3px solid rgba(255,255,255,.9);
+  border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.35);pointer-events:none}
+.aim::after{content:"";position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ef4444;opacity:.8}
 .reader-msg{color:var(--muted);text-align:center;padding:90px 16px;font-size:14px;line-height:1.6}
 .found{background:var(--card2);border-radius:14px;padding:14px;margin-bottom:12px}
 .found .name{font-size:18px}
@@ -178,7 +181,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 </head>
 <body>
 <header class="topbar">
-  <h1>📦 ของใช้ในบ้าน</h1>
+  <h1>📦 ของใช้ในบ้าน <span id="ver" class="ver"></span></h1>
   <select id="cur" class="cur" onchange="setCurrency(this.value)" aria-label="สกุลเงิน">
     <option value="CAD">C$ CAD</option>
     <option value="THB">฿ THB</option>
@@ -203,6 +206,11 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <div id="toast" class="toast"></div>
 
 <script>
+// ---------- Version ----------
+// Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
+const APP_VERSION = '1.3.0';
+const APP_DATE = '12 ธ.ค. 2026';
+
 // ---------- Data ----------
 const RATES = { THB: 1, USD: 0.028, CAD: 0.039 };   // base currency = THB (same as earlier versions)
 const SYM = { THB: '฿', USD: '$', CAD: 'C$' };
@@ -574,6 +582,14 @@ function viewSettings() {
         <label class="btn purple" style="margin:0">⬆️ Import<input type="file" accept=".json,application/json" onchange="importData(event)" hidden></label>
       </div>
     </div>
+    <div class="panel"><h3>ℹ️ เวอร์ชันแอป</h3>
+      <div class="line"><span>เวอร์ชันที่ใช้อยู่</span><b>v${APP_VERSION}</b></div>
+      <div class="line"><span>อัปเดตเมื่อ</span><b>${APP_DATE}</b></div>
+      <div class="line"><span>ล่าสุดบน GitHub</span><b id="remoteVer">–</b></div>
+      <button class="btn blue" onclick="checkUpdate(true)">🔄 ตรวจสอบอัปเดต</button>
+      <button class="btn ghost" onclick="forceRefresh()">♻️ ล้างแคชและโหลดใหม่</button>
+      <div class="hint" style="margin-top:8px">ล้างแคชจะไม่ลบข้อมูลของ (รายการ ประวัติ ร้าน หน่วย ยังอยู่ครบ)</div>
+    </div>
     <div class="hint" style="text-align:center">อัตราแลกเปลี่ยนคงที่: 1 CAD ≈ ${(1 / RATES.CAD).toFixed(2)} ฿ · 1 USD ≈ ${(1 / RATES.USD).toFixed(2)} ฿</div>`;
 }
 
@@ -636,40 +652,116 @@ function openScanner(mode) {
     <h3>${title}</h3>
     <div id="reader"><div class="reader-msg">กำลังเปิดกล้อง...</div></div>
     <div class="hint" style="text-align:center;margin-top:10px">เล็งให้บาร์โค้ดหรือ QR อยู่ในกรอบ ห่างประมาณ 10–20 ซม.</div>
+    <label class="btn purple" style="margin:0 0 10px">📸 ถ่ายรูปบาร์โค้ดแทน
+      <input type="file" accept="image/*" capture="environment" hidden onchange="scanPhoto(this)"></label>
     <div class="add-line"><input id="manualCode" inputmode="numeric" placeholder="หรือพิมพ์เลขบาร์โค้ด" onkeydown="if(event.key==='Enter')handleCode(this.value)">
       <button class="btn blue" onclick="handleCode($('manualCode').value)">ตกลง</button></div>
     <button class="btn ghost" onclick="${mode === 'form' ? 'backToForm()' : 'closeSheet()'}">ยกเลิก</button>`);
   startCamera();
 }
 
+const camMsg = html => { if ($('reader')) $('reader').innerHTML = `<div class="reader-msg">${html}</div>`; };
+
+// Barcode reader: zxing-wasm (ZXing C++), loaded from this site so it also works offline.
+const READ_OPTS = { tryHarder: true, maxNumberOfSymbols: 1,
+  formats: ['QRCode', 'EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF'] };
+if (window.ZXingWASM) {
+  ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? 'zxing_reader.wasm' : pre + p } });
+}
+async function readCode(src) {
+  const r = await ZXingWASM.readBarcodes(src, READ_OPTS);
+  return r && r[0] && r[0].text ? r[0].text : null;
+}
+
+let camStream = null, camTimer = null;
+
 async function startCamera() {
-  const box = $('reader');
-  if (typeof Html5Qrcode === 'undefined') { box.innerHTML = '<div class="reader-msg">โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้</div>'; return; }
-  if (!window.isSecureContext) { box.innerHTML = '<div class="reader-msg">กล้องใช้ได้เมื่อเปิดผ่านลิงก์ https (GitHub Pages) เท่านั้น<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้</div>'; return; }
-  const F = Html5QrcodeSupportedFormats;
+  if (!window.ZXingWASM) { camMsg('โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้'); return; }
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camMsg('เครื่องนี้เปิดกล้องสดในแอปไม่ได้<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน'); return;
+  }
+  let timer;
   try {
-    box.innerHTML = '';
-    scanner = new Html5Qrcode('reader', {
-      verbose: false,
-      formatsToSupport: [F.QR_CODE, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39],
-      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
-    });
-    await scanner.start(
-      { facingMode: 'environment' },
-      { fps: 12, qrbox: (w, h) => ({ width: Math.max(50, Math.floor(w * 0.85)), height: Math.max(50, Math.floor(Math.min(h, w) * 0.55)) }) },
-      text => handleCode(text),
-      () => {}
-    );
+    const ask = navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    // iPhone sometimes never answers the camera request — don't leave the user waiting forever
+    const stream = await Promise.race([ask, new Promise((_, rej) => timer = setTimeout(() => rej(new Error('timeout')), 12000))]);
+    clearTimeout(timer);
+    if (!$('reader')) { stream.getTracks().forEach(t => t.stop()); return; }   // sheet closed meanwhile
+    camStream = stream;
+    const v = document.createElement('video');
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('autoplay', '');
+    v.muted = true; v.playsInline = true; v.srcObject = stream;
+    $('reader').innerHTML = '';
+    $('reader').appendChild(v);
+    $('reader').insertAdjacentHTML('beforeend', '<div class="aim"></div>');
+    await v.play();
+    scanLoop(v);
   } catch (e) {
-    scanner = null;
-    if ($('reader')) $('reader').innerHTML = '<div class="reader-msg">เปิดกล้องไม่ได้<br>ตรวจสอบ Settings › Safari › Camera ให้เป็น "Allow"<br>หรือพิมพ์เลขบาร์โค้ดด้านล่างแทน</div>';
+    clearTimeout(timer);
+    const why = String(((e && e.name) || '') + ' ' + ((e && e.message) || e)).trim();
+    let tip = 'ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทนได้เลย';
+    if (/NotAllowed|Permission/i.test(why)) tip = 'แอปไม่ได้รับอนุญาตให้ใช้กล้อง<br>ปิดแอปให้สนิท เปิดใหม่ แล้วกด "อนุญาต" ตอนที่ถาม<br>หรือใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน';
+    else if (/timeout/i.test(why)) tip = 'กล้องไม่ตอบสนอง<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทนได้เลย';
+    camMsg(`เปิดกล้องสดไม่ได้<br>${tip}<br><span style="font-size:11px;opacity:.7">(${esc(why.slice(0, 120))})</span>`);
   }
 }
 
+// Grab the area inside the white frame a few times a second and try to read it.
+function scanLoop(v) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+  const tick = async () => {
+    if (!camStream || !v.videoWidth) { if (camStream) camTimer = setTimeout(tick, 150); return; }
+    const sw = v.videoWidth * 0.9, sh = v.videoHeight * 0.6;
+    const k = Math.min(1, 960 / sw);
+    c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    try {
+      const text = await readCode(ctx.getImageData(0, 0, c.width, c.height));
+      if (text) { handleCode(text); return; }
+    } catch (e) {}
+    if (camStream) camTimer = setTimeout(tick, 120);
+  };
+  tick();
+}
+
+// Fallback that always works on iPhone: take a photo with the normal camera, then read the barcode from it.
+async function scanPhoto(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  await stopScanner();
+  camMsg('กำลังอ่านบาร์โค้ดจากรูป...');
+  try {
+    let text = await readCode(await shrinkImage(file, 2000));
+    if (!text) text = await readCode(file);   // try the full-size photo too
+    if (text) handleCode(text);
+    else camMsg('ไม่พบบาร์โค้ดในรูป<br>ลองถ่ายใหม่ให้ใกล้ขึ้น ชัดขึ้น<br>หรือพิมพ์เลขด้านล่าง');
+  } catch (e) {
+    camMsg('อ่านรูปไม่สำเร็จ<br>ลองถ่ายใหม่ หรือพิมพ์เลขด้านล่าง');
+  }
+}
+
+// Phone photos are huge; a smaller copy decodes faster.
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.getContext('2d').getImageData(0, 0, c.width, c.height));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+
 async function stopScanner() {
-  const s = scanner; scanner = null;
-  if (!s) return;
-  try { if (s.isScanning) await s.stop(); s.clear(); } catch (e) {}
+  clearTimeout(camTimer); camTimer = null;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 }
 
 async function handleCode(raw) {
@@ -795,8 +887,56 @@ function closeSheet() {
 
 // ---------- Start ----------
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('service-worker.js').catch(() => {});
+$('ver').textContent = 'v' + APP_VERSION;
+
+// ---------- Updates ----------
+// Reads APP_VERSION from the live index.html on GitHub (bypassing every cache) and compares it with the running one.
+async function fetchRemoteVersion() {
+  const r = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
+  const m = (await r.text()).match(/APP_VERSION\s*=\s*'([^']+)'/);
+  return m ? m[1] : null;
+}
+
+// true if version a is higher than b ("1.10.0" > "1.9.2")
+function newer(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let k = 0; k < Math.max(x.length, y.length); k++) {
+    if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0);
+  }
+  return false;
+}
+
+async function checkUpdate(manual) {
+  if (!navigator.onLine) { if (manual) toast('ไม่มีอินเทอร์เน็ต ตรวจสอบไม่ได้'); return; }
+  try {
+    const remote = await fetchRemoteVersion();
+    if ($('remoteVer')) $('remoteVer').textContent = remote ? 'v' + remote : '–';
+    const key = 'triedUpdate-' + remote;
+    if (remote && newer(remote, APP_VERSION) && (manual || !sessionStorage.getItem(key))) {
+      sessionStorage.setItem(key, '1');   // auto-update at most once per version, so a slow GitHub cache can't cause a reload loop
+      toast(`พบเวอร์ชันใหม่ v${remote} กำลังอัปเดต...`);
+      setTimeout(forceRefresh, 1200);
+    } else if (manual) toast(remote && newer(remote, APP_VERSION) ? 'GitHub ยังส่งไฟล์เก่าอยู่ ลองใหม่ในอีกไม่กี่นาที' : '✅ เป็นเวอร์ชันล่าสุดแล้ว');
+  } catch (e) { if (manual) toast('ตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+}
+
+// Throw away the cached app files (not your data) and load the newest version.
+async function forceRefresh() {
+  try {
+    if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+    if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  } catch (e) {}
+  location.replace(location.pathname + '?v=' + Date.now());
+}
+
+const ONLINE_HOST = location.protocol === 'https:' || location.hostname === 'localhost';
+if ('serviceWorker' in navigator && ONLINE_HOST) {
+  navigator.serviceWorker.register('service-worker.js?v=' + APP_VERSION, { updateViaCache: 'none' }).catch(() => {});
+}
+if (ONLINE_HOST) {
+  checkUpdate(false);
+  // iPhone home-screen apps resume without reloading, so check again whenever the app comes back to the front
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
 }
 </script>
 </body>

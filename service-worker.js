@@ -1,11 +1,14 @@
-// Network-first: when online you always get the newest version from GitHub,
-// when offline (e.g. inside the store) the cached copy is used.
-const CACHE = 'khongchai-v2';
-const ASSETS = ['./', './index.html', './manifest.json', './html5-qrcode.min.js',
+// The app registers this file as service-worker.js?v=<APP_VERSION>,
+// so a new version number in index.html automatically creates a fresh cache.
+const VERSION = new URL(self.location.href).searchParams.get('v') || '0';
+const CACHE = 'khongchai-' + VERSION;
+const ASSETS = ['./', './index.html', './manifest.json', './zxing-reader.js', './zxing_reader.wasm',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(
+    ASSETS.map(a => fetch(a, { cache: 'no-store' }).then(r => r.ok && c.put(a, r)).catch(() => {}))
+  )));
   self.skipWaiting();
 });
 
@@ -14,16 +17,20 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 
+// Network-first, skipping the browser's HTTP cache: online = always the newest files from GitHub,
+// offline (e.g. inside the store) = the saved copy.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).origin !== self.location.origin) return;  // product-name lookups go straight to the network
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;   // product-name lookups go straight to the network
+  if (url.searchParams.has('check')) return;         // version checks must never be answered from cache
   e.respondWith(
-    fetch(e.request)
+    fetch(req, { cache: 'no-store' })
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+      .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
   );
 });
