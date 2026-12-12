@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="manifest" href="manifest.json">
+<script src="html5-qrcode.min.js"></script>
 <title>ของใช้ในบ้าน</title>
 <style>
 :root{
@@ -160,6 +161,19 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translate(-50%,20px);z-index:60;background:#f8fafc;color:#0b1120;
   padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Scanner */
+.toolbar{display:flex;gap:8px}
+.toolbar .search{flex:1}
+.scan-btn{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 14px;border:none;border-radius:12px;background:var(--purple);color:#fff;font-weight:600;font-size:15px}
+#reader{width:100%;min-height:240px;border-radius:14px;overflow:hidden;background:#000;position:relative}
+#reader video{width:100%!important;display:block;object-fit:cover}
+#reader img,#reader__dashboard{display:none!important}
+.reader-msg{color:var(--muted);text-align:center;padding:90px 16px;font-size:14px;line-height:1.6}
+.found{background:var(--card2);border-radius:14px;padding:14px;margin-bottom:12px}
+.found .name{font-size:18px}
+.code-pill{display:inline-block;font-size:12px;color:var(--muted);background:var(--bg);border-radius:6px;padding:2px 8px;margin-top:6px;font-family:ui-monospace,Menlo,monospace}
+.field .add-line .btn{padding:0 14px}
 </style>
 </head>
 <body>
@@ -260,7 +274,10 @@ function viewInventory() {
       <div class="stat g"><small>มูลค่าของในบ้าน</small><b>${money(total)}</b></div>
       <div class="stat o"><small>ต้องซื้อเพิ่ม (${low.length})</small><b>${money(needTotal)}</b></div>
     </div>
-    <input class="search" type="search" placeholder="🔍 ค้นหาของ..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML()">
+    <div class="toolbar">
+      <input class="search" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML()">
+      <button class="scan-btn" onclick="openScanner('add')">📷 สแกน</button>
+    </div>
     <div class="chips">
       <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">ทั้งหมด ${items.length}</button>
       <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">ต้องซื้อ ${low.length}</button>
@@ -270,7 +287,7 @@ function viewInventory() {
 
 function invListHTML() {
   const q = query.trim().toLowerCase();
-  const list = items.filter(i => (filter === 'all' || i.amount < i.minAmount) && (!q || i.name.toLowerCase().includes(q)));
+  const list = items.filter(i => (filter === 'all' || i.amount < i.minAmount) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
   if (!list.length) return `<div class="empty">${items.length ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
   return list.map(i => {
     const low = i.amount < i.minAmount;
@@ -278,7 +295,7 @@ function invListHTML() {
     return `<div class="row ${low ? 'low' : ''}">
       <div class="row-main" onclick="openItemSheet(${i.id})">
         <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${low ? '<span class="tag">หมด</span>' : ''}</div>
-        <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}</div>
+        <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}${i.barcode ? ' · 🏷️' : ''}</div>
       </div>
       <div class="stepper">
         <button onclick="step(${i.id},-1)" aria-label="ลด">−</button>
@@ -295,36 +312,49 @@ function step(id, d) {
   save(); render();
 }
 
-function openItemSheet(id) {
-  const it = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0] };
+// preset = values to show instead of the saved ones (used after scanning)
+function openItemSheet(id, preset) {
+  const base = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0], barcode: '' };
+  const it = { ...base, ...(preset || {}) };
   openSheet(`
     <h3>${id ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
-    <label class="field"><span>ชื่อรายการ</span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
+    ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 สแกน Barcode / QR เพื่อกรอกอัตโนมัติ</button>`}
+    <label class="field"><span>ชื่อรายการ <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
     <div class="grid2">
       <label class="field"><span>จำนวนที่มี</span><input id="f_amount" type="number" inputmode="decimal" value="${it.amount}"></label>
       <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
     </div>
     <div class="grid2">
-      <label class="field"><span>ราคา/หน่วย (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${id ? fromBase(it.price) : ''}"></label>
+      <label class="field"><span>ราคา/หน่วย (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${it.price ? fromBase(it.price) : ''}"></label>
       <label class="field"><span>จำนวนขั้นต่ำ</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
     </div>
     <label class="field"><span>ร้านค้า</span><select id="f_store">${opts(stores, it.store)}</select></label>
+    <div class="field"><span>Barcode / QR</span>
+      <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="ไม่บังคับ" inputmode="numeric" autocomplete="off">
+        <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="สแกน">📷</button></div></div>
     <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 บันทึก' : '➕ เพิ่มรายการ'}</button>
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
 }
 
-function saveItem(id) {
-  const name = $('f_name').value.trim();
-  if (!name) { toast('กรุณาใส่ชื่อรายการ'); return; }
+function readItemForm() {
   const min = parseFloat($('f_min').value);
-  const data = {
-    name,
+  return {
+    name: $('f_name').value.trim(),
     amount: Math.max(0, parseFloat($('f_amount').value) || 0),
     unit: $('f_unit').value,
     price: toBase($('f_price').value),
     minAmount: isNaN(min) ? 1 : Math.max(0, min),
-    store: $('f_store').value
+    store: $('f_store').value,
+    barcode: $('f_code').value.trim()
   };
+}
+
+function saveItem(id) {
+  const data = readItemForm();
+  const name = data.name;
+  if (!name) { toast('กรุณาใส่ชื่อรายการ'); return; }
+  const dup = data.barcode && items.find(x => x.barcode === data.barcode && x.id !== id);
+  if (dup) { toast(`บาร์โค้ดนี้ผูกกับ "${dup.name}" อยู่แล้ว`); return; }
   if (id) Object.assign(items.find(x => x.id === id), data);
   else items.push({ id: Date.now(), ...data });
   save(); closeSheet(); render();
@@ -362,7 +392,8 @@ function viewShopping() {
       <div class="stat o"><small>ยอดประมาณการ</small><b>${money(total)}</b></div>
       <div class="stat g"><small>หยิบแล้ว</small><b>${done} / ${low.length}</b></div>
     </div>
-    <div class="hint">แตะรายการเพื่อติ๊กว่าหยิบใส่ตะกร้าแล้ว</div>
+    <button class="btn purple" style="margin:0 0 8px" onclick="openScanner('shop')">📷 สแกนของที่หยิบ</button>
+    <div class="hint">แตะรายการ หรือสแกนบาร์โค้ด เพื่อติ๊กว่าหยิบใส่ตะกร้าแล้ว</div>
     ${Object.entries(byStore).map(([store, list]) => `
       <div class="store-h">🏪 ${esc(store)}</div>
       ${list.map(i => `<div class="row shop ${picked[i.id] ? 'done' : ''}" onclick="togglePick(${i.id})">
@@ -594,6 +625,161 @@ function importData(ev) {
   r.readAsText(f);
 }
 
+// ---------- Barcode / QR scanner ----------
+// mode: 'add' (inventory), 'shop' (tick items while shopping), 'form' (fill the barcode field of the item form)
+let scanner = null, scanMode = 'add', scanBusy = false, formDraft = null;
+
+function openScanner(mode) {
+  scanMode = mode; scanBusy = false;
+  const title = { add: '📷 สแกนเพื่อเพิ่มของ', shop: '📷 สแกนของที่หยิบ', form: '📷 สแกน Barcode / QR' }[mode];
+  openSheet(`
+    <h3>${title}</h3>
+    <div id="reader"><div class="reader-msg">กำลังเปิดกล้อง...</div></div>
+    <div class="hint" style="text-align:center;margin-top:10px">เล็งให้บาร์โค้ดหรือ QR อยู่ในกรอบ ห่างประมาณ 10–20 ซม.</div>
+    <div class="add-line"><input id="manualCode" inputmode="numeric" placeholder="หรือพิมพ์เลขบาร์โค้ด" onkeydown="if(event.key==='Enter')handleCode(this.value)">
+      <button class="btn blue" onclick="handleCode($('manualCode').value)">ตกลง</button></div>
+    <button class="btn ghost" onclick="${mode === 'form' ? 'backToForm()' : 'closeSheet()'}">ยกเลิก</button>`);
+  startCamera();
+}
+
+async function startCamera() {
+  const box = $('reader');
+  if (typeof Html5Qrcode === 'undefined') { box.innerHTML = '<div class="reader-msg">โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้</div>'; return; }
+  if (!window.isSecureContext) { box.innerHTML = '<div class="reader-msg">กล้องใช้ได้เมื่อเปิดผ่านลิงก์ https (GitHub Pages) เท่านั้น<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้</div>'; return; }
+  const F = Html5QrcodeSupportedFormats;
+  try {
+    box.innerHTML = '';
+    scanner = new Html5Qrcode('reader', {
+      verbose: false,
+      formatsToSupport: [F.QR_CODE, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39],
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+    });
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 12, qrbox: (w, h) => ({ width: Math.max(50, Math.floor(w * 0.85)), height: Math.max(50, Math.floor(Math.min(h, w) * 0.55)) }) },
+      text => handleCode(text),
+      () => {}
+    );
+  } catch (e) {
+    scanner = null;
+    if ($('reader')) $('reader').innerHTML = '<div class="reader-msg">เปิดกล้องไม่ได้<br>ตรวจสอบ Settings › Safari › Camera ให้เป็น "Allow"<br>หรือพิมพ์เลขบาร์โค้ดด้านล่างแทน</div>';
+  }
+}
+
+async function stopScanner() {
+  const s = scanner; scanner = null;
+  if (!s) return;
+  try { if (s.isScanning) await s.stop(); s.clear(); } catch (e) {}
+}
+
+async function handleCode(raw) {
+  let code = String(raw || '').trim();
+  if (/^0\d{12}$/.test(code)) code = code.slice(1);   // same product can read as EAN-13 "0…" or UPC-A; keep one form
+  if (!code || scanBusy || !$('reader')) return;   // ignore late reads after the scanner sheet was closed
+  scanBusy = true;
+  if (navigator.vibrate) navigator.vibrate(60);
+  await stopScanner();
+  const found = items.find(i => i.barcode === code);
+
+  if (scanMode === 'form') {
+    const draft = { ...formDraft, barcode: code };
+    if (!draft.name && !formDraft.id) draft.name = guessName(code);
+    openItemSheet(formDraft.id, draft);
+    if (!formDraft.id && !draft.name) lookupName(code);
+    return;
+  }
+
+  if (scanMode === 'shop') {
+    if (found) {
+      picked[found.id] = true;
+      closeSheet(); render();
+      toast(`✓ หยิบ "${found.name}" แล้ว`);
+    } else {
+      showUnknown(code);
+    }
+    return;
+  }
+
+  // add mode
+  if (found) showFound(found, code);
+  else addFromCode(code);
+}
+
+function showFound(i, code) {
+  openSheet(`
+    <h3>พบในคลังแล้ว</h3>
+    <div class="found">
+      <div class="name">${esc(i.name)}</div>
+      <div class="meta">มีอยู่ ${i.amount} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}</div>
+      <span class="code-pill">${esc(code)}</span>
+    </div>
+    <button class="btn green" onclick="quickAdd(${i.id})">➕ เพิ่ม 1 ${esc(i.unit)} เข้าคลัง</button>
+    <button class="btn blue" onclick="openItemSheet(${i.id})">✏️ แก้ไขรายการ</button>
+    <button class="btn ghost" onclick="openScanner('add')">📷 สแกนชิ้นต่อไป</button>`);
+}
+
+let lastCode = '';
+function showUnknown(code) {
+  lastCode = code;
+  openSheet(`
+    <h3>ยังไม่มีในคลัง</h3>
+    <div class="found"><div class="meta">บาร์โค้ดนี้ยังไม่ได้ผูกกับรายการไหน</div><span class="code-pill">${esc(code)}</span></div>
+    <button class="btn blue" onclick="addFromCode(lastCode)">➕ เพิ่มเป็นรายการใหม่</button>
+    <button class="btn ghost" onclick="openScanner('shop')">📷 สแกนชิ้นอื่น</button>`);
+}
+
+function quickAdd(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  i.amount = +(i.amount + 1).toFixed(2);
+  save(); render();
+  toast(`${i.name}: มี ${i.amount} ${i.unit} แล้ว`);
+  showFound(i, i.barcode);   // stay here; reopening the camera would re-read the same product
+}
+
+function addFromCode(code) {
+  const name = guessName(code);
+  openItemSheet(0, { barcode: code, name });
+  if (!name) lookupName(code);
+}
+
+// QR codes that hold plain text (not a link) → use the text as the item name
+function guessName(code) {
+  if (/^\d+$/.test(code) || /^https?:\/\//i.test(code)) return '';
+  return code.slice(0, 60);
+}
+
+// Look up product name from Open Food Facts (free, no key). Needs internet; silently skipped offline.
+async function lookupName(code) {
+  if (!/^\d{8,14}$/.test(code) || !navigator.onLine) return;
+  const msg = $('lookupMsg');
+  if (msg) msg.textContent = '· กำลังค้นหาชื่อสินค้า...';
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_th,product_name_en,brands,quantity`, { signal: ctl.signal });
+    const d = await r.json();
+    const p = d && d.product;
+    const nm = p && (p.product_name_th || p.product_name || p.product_name_en);
+    const input = $('f_name');
+    if (nm && input && !input.value.trim() && $('f_code') && $('f_code').value === code) {
+      const brand = p.brands ? p.brands.split(',')[0].trim() : '';
+      input.value = [nm, brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? brand : '', p.quantity || ''].filter(Boolean).join(' ').slice(0, 80);
+      if ($('lookupMsg')) $('lookupMsg').textContent = '· พบชื่อจากฐานข้อมูล ✓';
+    } else if ($('lookupMsg')) $('lookupMsg').textContent = nm ? '' : '· ไม่พบชื่อ กรอกเองได้เลย';
+  } catch (e) {
+    if ($('lookupMsg')) $('lookupMsg').textContent = '';
+  }
+}
+
+function scanIntoForm(id) {
+  formDraft = { id, ...readItemForm() };
+  openScanner('form');
+}
+
+async function backToForm() {
+  await stopScanner();
+  openItemSheet(formDraft.id, formDraft);
+}
+
 // ---------- Bottom sheet ----------
 function openSheet(html) {
   $('sheetBody').innerHTML = html;
@@ -602,6 +788,7 @@ function openSheet(html) {
   $('backdrop').querySelector('.sheet').scrollTop = 0;
 }
 function closeSheet() {
+  stopScanner();
   $('backdrop').classList.remove('open');
   document.body.classList.remove('lock');
 }
