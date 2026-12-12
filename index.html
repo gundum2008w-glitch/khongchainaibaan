@@ -12,6 +12,7 @@
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="manifest" href="manifest.json">
 <script src="zxing-reader.js"></script>
+<script src="zxing-js.min.js"></script>
 <title>ของใช้ในบ้าน</title>
 <style>
 :root{
@@ -181,7 +182,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 </head>
 <body>
 <header class="topbar">
-  <h1>📦 ของใช้ในบ้าน <span id="ver" class="ver"></span></h1>
+  <h1>📦 ของใช้ในบ้าน <span id="ver" class="ver"></span> <span id="syncBadge" style="font-size:15px"></span></h1>
   <select id="cur" class="cur" onchange="setCurrency(this.value)" aria-label="สกุลเงิน">
     <option value="CAD">C$ CAD</option>
     <option value="THB">฿ THB</option>
@@ -208,7 +209,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '2.0.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -316,7 +317,11 @@ function invListHTML() {
 
 function step(id, d) {
   const it = items.find(x => x.id === id); if (!it) return;
-  it.amount = Math.max(0, +(it.amount + d).toFixed(2));
+  const next = Math.max(0, +(it.amount + d).toFixed(2));
+  const delta = +(next - it.amount).toFixed(2);
+  if (!delta) return;
+  it.amount = next;
+  if (syncing()) KSync.changeAmount(SYNC.hid, id, delta);
   save(); render();
 }
 
@@ -363,8 +368,10 @@ function saveItem(id) {
   if (!name) { toast('กรุณาใส่ชื่อรายการ'); return; }
   const dup = data.barcode && items.find(x => x.barcode === data.barcode && x.id !== id);
   if (dup) { toast(`บาร์โค้ดนี้ผูกกับ "${dup.name}" อยู่แล้ว`); return; }
-  if (id) Object.assign(items.find(x => x.id === id), data);
-  else items.push({ id: Date.now(), ...data });
+  let it;
+  if (id) it = Object.assign(items.find(x => x.id === id), data);
+  else items.push(it = { id: Date.now(), ...data });
+  if (syncing()) KSync.putItem(SYNC.hid, it);
   save(); closeSheet(); render();
   toast(id ? 'บันทึกแล้ว' : `เพิ่ม "${name}" แล้ว`);
 }
@@ -373,6 +380,7 @@ function deleteItem(id) {
   const it = items.find(x => x.id === id);
   if (!confirm(`ลบ "${it.name}" ?`)) return;
   items = items.filter(x => x.id !== id); delete picked[id];
+  if (syncing()) KSync.deleteItem(SYNC.hid, id);
   save(); closeSheet(); render();
 }
 
@@ -418,7 +426,8 @@ function viewShopping() {
     <details><summary>ดูข้อความสำหรับส่ง</summary><pre>${esc(shoppingText())}</pre></details>`;
 }
 
-function togglePick(id) { picked[id] = !picked[id]; render(); }
+function togglePick(id) { setPick(id, !picked[id]); render(); }
+function setPick(id, on) { picked[id] = on; if (syncing()) KSync.setPicked(SYNC.hid, id, on); }
 
 async function copyText() {
   const t = shoppingText();
@@ -469,7 +478,7 @@ function recTotal() {
 }
 
 function saveRecord() {
-  const bought = [];
+  const bought = [], boughtIds = new Set();
   let total = 0;
   recChecked().forEach(i => {
     const qty = parseFloat($('rq_' + i.id).value) || 0;
@@ -477,13 +486,20 @@ function saveRecord() {
     const price = toBase($('rp_' + i.id).value);
     i.price = price;
     i.amount = +(i.amount + qty).toFixed(2);
+    if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false });
+    boughtIds.add(String(i.id));
     bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store });
     total += price * qty;
   });
   if (!bought.length) { toast('กรุณาเลือกของที่ซื้อ'); return; }
   const d = $('r_date').value;
   const date = !d || d === todayStr() ? new Date() : new Date(d + 'T12:00:00');
-  shopHistory.push({ id: Date.now(), date: date.toISOString(), items: bought, total });
+  const rec = { id: Date.now(), date: date.toISOString(), items: bought, total, by: syncing() ? KSync.currentEmail() : '' };
+  shopHistory.push(rec);
+  if (syncing()) {
+    KSync.putRecord(SYNC.hid, rec);
+    Object.keys(picked).forEach(id => { if (picked[id] && !boughtIds.has(String(id))) KSync.setPicked(SYNC.hid, id, false); });
+  }
   picked = {};
   save(); closeSheet(); render();
   toast(`บันทึกแล้ว ${money(total)}`);
@@ -559,12 +575,13 @@ function viewExpense() {
 function deleteRecord(id) {
   if (!confirm('ลบประวัตินี้? (จำนวนของในคลังจะไม่ถูกเปลี่ยน)')) return;
   shopHistory = shopHistory.filter(r => r.id !== id);
+  if (syncing()) KSync.deleteRecord(SYNC.hid, id);
   save(); render();
 }
 
 // ---------- Settings ----------
 function viewSettings() {
-  return `
+  return syncPanelHTML() + `
     <div class="panel"><h3>🏪 ร้านค้า</h3>
       <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
       <div class="add-line"><input id="newStore" placeholder="เพิ่มร้านใหม่ เช่น T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
@@ -588,6 +605,7 @@ function viewSettings() {
       <div class="line"><span>ล่าสุดบน GitHub</span><b id="remoteVer">–</b></div>
       <button class="btn blue" onclick="checkUpdate(true)">🔄 ตรวจสอบอัปเดต</button>
       <button class="btn ghost" onclick="forceRefresh()">♻️ ล้างแคชและโหลดใหม่</button>
+      <div class="hint" style="margin-top:8px">ตัวสแกน: ${scanDiag()}</div>
       <div class="hint" style="margin-top:8px">ล้างแคชจะไม่ลบข้อมูลของ (รายการ ประวัติ ร้าน หน่วย ยังอยู่ครบ)</div>
     </div>
     <div class="hint" style="text-align:center">อัตราแลกเปลี่ยนคงที่: 1 CAD ≈ ${(1 / RATES.CAD).toFixed(2)} ฿ · 1 USD ≈ ${(1 / RATES.USD).toFixed(2)} ฿</div>`;
@@ -598,12 +616,12 @@ function addTo(which, inputId) {
   const v = $(inputId).value.trim();
   if (!v) return;
   if (lists[which].includes(v)) { toast('มีอยู่แล้ว'); return; }
-  lists[which].push(v); save(); render();
+  lists[which].push(v); syncMeta(); save(); render();
 }
 function removeFrom(which, k) {
   if (lists[which].length <= 1) { toast('ต้องมีอย่างน้อย 1 รายการ'); return; }
   if (!confirm(`ลบ "${lists[which][k]}" ?`)) return;
-  lists[which].splice(k, 1); save(); render();
+  lists[which].splice(k, 1); syncMeta(); save(); render();
 }
 
 async function exportData() {
@@ -626,6 +644,8 @@ function importData(ev) {
   r.onload = e => {
     try {
       const d = JSON.parse(e.target.result);
+      if (syncing() && !confirm('กำลัง Sync กับครอบครัวอยู่\nข้อมูลของทั้งบ้านจะถูกแทนที่ด้วยไฟล์นี้ (ทุกคนจะเห็นเหมือนกัน)\nทำต่อไหม?')) return;
+      const before = { items: [...items], history: [...shopHistory] };
       if (Array.isArray(d)) items = d;               // old format: items only
       else {
         if (Array.isArray(d.items)) items = d.items;
@@ -635,7 +655,10 @@ function importData(ev) {
         if (RATES[d.currency]) currency = d.currency;
       }
       items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
-      picked = {}; save(); render(); toast('นำเข้าข้อมูลแล้ว ✅');
+      picked = {};
+      if (syncing()) KSync.replaceAll(SYNC.hid, { items, history: shopHistory, stores, units }, before)
+        .catch(() => toast('ส่งข้อมูลขึ้นคลาวด์ไม่สำเร็จ'));
+      save(); render(); toast('นำเข้าข้อมูลแล้ว ✅');
     } catch (err) { alert('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์'); }
   };
   r.readAsText(f);
@@ -665,20 +688,66 @@ const camMsg = html => { if ($('reader')) $('reader').innerHTML = `<div class="r
 // Barcode reader: zxing-wasm (ZXing C++), loaded from this site so it also works offline.
 const READ_OPTS = { tryHarder: true, maxNumberOfSymbols: 1,
   formats: ['QRCode', 'EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF'] };
-if (window.ZXingWASM) {
-  ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? 'zxing_reader.wasm' : pre + p } });
+// Two decoders, both stored in this site so they work offline:
+//  1) zxing-wasm (fast, needs WebAssembly)   2) ZXing in plain JavaScript (works even where WebAssembly is blocked)
+let wasmOK = typeof WebAssembly === 'object' && !!window.ZXingWASM;
+if (wasmOK) {
+  try { ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? 'zxing_reader.wasm' : pre + p } }); }
+  catch (e) { wasmOK = false; }
 }
-async function readCode(src) {
-  const r = await ZXingWASM.readBarcodes(src, READ_OPTS);
-  return r && r[0] && r[0].text ? r[0].text : null;
+let jsReader = null;
+if (window.ZXing) {
+  const Z = ZXing, hints = new Map();
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8,
+    Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.ITF]);
+  jsReader = new Z.MultiFormatReader(); jsReader.setHints(hints);
+}
+let lastDecodeError = '';
+
+function jsDecode(canvas) {
+  if (!jsReader) return null;
+  try {
+    const Z = ZXing;
+    return jsReader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText();
+  } catch (e) { return null; }
+  finally { try { jsReader.reset(); } catch (e) {} }
+}
+
+// canvas → barcode text or null. thorough = also ask the second decoder (used for photos).
+async function readCode(canvas, thorough) {
+  if (wasmOK) {
+    try {
+      const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      const r = await ZXingWASM.readBarcodes(img, READ_OPTS);
+      if (r && r[0] && r[0].text) return r[0].text;
+      if (!thorough) return null;
+    } catch (e) {
+      wasmOK = false;   // WebAssembly is blocked here (e.g. Lockdown Mode) — use the JavaScript decoder from now on
+      lastDecodeError = 'wasm: ' + ((e && e.message) || e);
+    }
+  }
+  return jsDecode(canvas);
+}
+
+// What this phone allows — shown when scanning fails, and in Settings.
+function scanDiag() {
+  const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.');
+  return [`https: ${window.isSecureContext ? '✓' : '✗'}`,
+    `camera API: ${navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? '✓' : '✗'}`,
+    `WebAssembly: ${typeof WebAssembly === 'object' ? (wasmOK ? '✓' : '✗ ใช้ JS แทน') : '✗'}`,
+    `JS decoder: ${jsReader ? '✓' : '✗'}`,
+    `โหมด: ${standalone ? 'แอปบน Home Screen' : 'Safari'}`,
+    ios ? `iOS ${ios}` : ''].filter(Boolean).join(' · ');
 }
 
 let camStream = null, camTimer = null;
 
 async function startCamera() {
-  if (!window.ZXingWASM) { camMsg('โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้'); return; }
+  if (!wasmOK && !jsReader) { camMsg('โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้'); return; }
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    camMsg('เครื่องนี้เปิดกล้องสดในแอปไม่ได้<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน'); return;
+    camMsg(`เครื่องนี้ไม่อนุญาตให้แอปเปิดกล้องสด<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน<br><span style="font-size:11px;opacity:.7">${scanDiag()}</span>`); return;
   }
   let timer;
   try {
@@ -717,7 +786,7 @@ function scanLoop(v) {
     c.width = Math.round(sw * k); c.height = Math.round(sh * k);
     ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
     try {
-      const text = await readCode(ctx.getImageData(0, 0, c.width, c.height));
+      const text = await readCode(c, false);
       if (text) { handleCode(text); return; }
     } catch (e) {}
     if (camStream) camTimer = setTimeout(tick, 120);
@@ -733,28 +802,31 @@ async function scanPhoto(input) {
   await stopScanner();
   camMsg('กำลังอ่านบาร์โค้ดจากรูป...');
   try {
-    let text = await readCode(await shrinkImage(file, 2000));
-    if (!text) text = await readCode(file);   // try the full-size photo too
+    let text = null;
+    for (const size of [1400, 2200, 900]) {   // different sizes suit different distances
+      text = await readCode(await imageToCanvas(file, size), true);
+      if (text) break;
+    }
     if (text) handleCode(text);
-    else camMsg('ไม่พบบาร์โค้ดในรูป<br>ลองถ่ายใหม่ให้ใกล้ขึ้น ชัดขึ้น<br>หรือพิมพ์เลขด้านล่าง');
+    else camMsg('ไม่พบบาร์โค้ดในรูป<br>ถ่ายให้บาร์โค้ดอยู่กลางภาพ ตรง ไม่เอียง และไม่เบลอ<br>หรือพิมพ์เลขด้านล่าง');
   } catch (e) {
-    camMsg('อ่านรูปไม่สำเร็จ<br>ลองถ่ายใหม่ หรือพิมพ์เลขด้านล่าง');
+    camMsg(`อ่านรูปไม่สำเร็จ<br>ลองถ่ายใหม่ หรือพิมพ์เลขด้านล่าง<br><span style="font-size:11px;opacity:.7">(${esc(String((e && e.message) || e).slice(0, 100))})<br>${scanDiag()}</span>`);
   }
 }
 
-// Phone photos are huge; a smaller copy decodes faster.
-function shrinkImage(file, max) {
+// Draw a photo onto a canvas no bigger than max px (phone photos are huge; smaller decodes faster).
+function imageToCanvas(file, max) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas');
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.getContext('2d').getImageData(0, 0, c.width, c.height));
+      resolve(c);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
     img.src = url;
   });
 }
@@ -783,7 +855,7 @@ async function handleCode(raw) {
 
   if (scanMode === 'shop') {
     if (found) {
-      picked[found.id] = true;
+      setPick(found.id, true);
       closeSheet(); render();
       toast(`✓ หยิบ "${found.name}" แล้ว`);
     } else {
@@ -823,6 +895,7 @@ function showUnknown(code) {
 function quickAdd(id) {
   const i = items.find(x => x.id === id); if (!i) return;
   i.amount = +(i.amount + 1).toFixed(2);
+  if (syncing()) KSync.changeAmount(SYNC.hid, id, 1);
   save(); render();
   toast(`${i.name}: มี ${i.amount} ${i.unit} แล้ว`);
   showFound(i, i.barcode);   // stay here; reopening the camera would re-read the same product
@@ -872,6 +945,242 @@ async function backToForm() {
   openItemSheet(formDraft.id, formDraft);
 }
 
+// ---------- Sync with family (optional) ----------
+// Paste the Firebase web config here to enable the "Sync กับครอบครัว" option. Without it the app is solo-only.
+const FIREBASE_CONFIG = window.KSYNC_TEST_CONFIG || null;
+
+const SYNC = { hid: null, user: null, meta: null, status: 'off', unsub: null, libLoading: null, waitingAuth: false };
+let syncState = load('syncState');          // { hid } while this phone is in a household
+const pendingJoin = new URLSearchParams(location.search).get('join');
+
+function syncing() { return !!(SYNC.hid && window.KSync); }
+function saveSyncState() { try { localStorage.setItem('syncState', JSON.stringify(syncState)); } catch (e) {} }
+function syncMeta() { if (syncing()) KSync.putMeta(SYNC.hid, { stores, units }); }
+
+// The Firebase code (~700 KB) is only downloaded when someone actually uses Sync.
+function loadSyncLib() {
+  if (window.KSync) { KSync.init(FIREBASE_CONFIG); return Promise.resolve(); }
+  if (!SYNC.libLoading) SYNC.libLoading = new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'firebase-sync.js?v=' + APP_VERSION;
+    sc.onload = () => { KSync.init(FIREBASE_CONFIG); ok(); };
+    sc.onerror = () => { SYNC.libLoading = null; fail(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+  return SYNC.libLoading;
+}
+
+async function startSync() {
+  try { await loadSyncLib(); }
+  catch (e) { setSyncStatus('error'); toast('โหลดระบบ Sync ไม่ได้ (ไม่มีเน็ต?)'); return; }
+  KSync.onAuth(async user => {
+    SYNC.user = user;
+    if (!user) { detach(); setSyncStatus(syncState ? 'signedout' : 'off'); render(); return; }
+    const waiting = SYNC.waitingAuth; SYNC.waitingAuth = false;
+    if (syncState && syncState.hid) { attach(syncState.hid); if (waiting) closeSheet(); render(); return; }
+    try {
+      const hid = await KSync.findMyHousehold();
+      if (hid) { syncState = { hid }; saveSyncState(); attach(hid); if (waiting) closeSheet(); render(); toast('เชื่อมกับบ้านเดิมแล้ว ☁️'); }
+      else { setSyncStatus('nohouse'); render(); if (waiting || pendingJoin) openHouseSheet(); }
+    } catch (e) { setSyncStatus('error'); render(); if (waiting) toast('ค้นหาบ้านไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  });
+}
+
+function attach(hid) {
+  if (SYNC.unsub && SYNC.hid === hid) return;
+  detach();
+  SYNC.hid = hid;
+  setSyncStatus('pending');
+  SYNC.unsub = KSync.subscribe(hid, {
+    onMeta: (m, fromCache) => {
+      if (!m || !(m.members || []).includes(SYNC.user && SYNC.user.uid)) { if (!fromCache) leftHousehold(); return; }
+      SYNC.meta = m;
+      if (Array.isArray(m.stores) && m.stores.length) stores = m.stores;
+      if (Array.isArray(m.units) && m.units.length) units = m.units;
+      save(); softRender();
+    },
+    onItems: list => {
+      items = list.map(i => ({ ...i, unit: i.unit || 'ชิ้น', store: i.store || stores[0], amount: Math.max(0, +i.amount || 0) }))
+        .sort((a, b) => a.id - b.id);
+      picked = {}; items.forEach(i => { if (i.picked) picked[i.id] = true; });
+      save(); softRender();
+    },
+    onHistory: list => { shopHistory = list.sort((a, b) => a.id - b.id); save(); softRender(); },
+    onStatus: st => setSyncStatus(st.fromCache ? 'offline' : st.pending ? 'pending' : 'ok'),
+    onError: e => { if (/permission/i.test(e.code || e.message)) leftHousehold(); else setSyncStatus('error'); }
+  });
+}
+
+function detach() { if (SYNC.unsub) { SYNC.unsub(); SYNC.unsub = null; } SYNC.hid = null; SYNC.meta = null; }
+
+function leftHousehold() {
+  detach(); syncState = null; saveSyncState();
+  setSyncStatus('nohouse'); render();
+  toast('ไม่ได้เป็นสมาชิกบ้านนี้แล้ว — ข้อมูลล่าสุดยังอยู่ในเครื่อง');
+}
+
+// Re-render without yanking the keyboard away from someone typing in the search box.
+let renderQueued = false;
+function softRender() {
+  const a = document.activeElement;
+  if (a && $('view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) {
+    if (!renderQueued) { renderQueued = true; a.addEventListener('blur', () => { renderQueued = false; render(); }, { once: true }); }
+    if (a.classList.contains('search') && $('invList')) $('invList').innerHTML = invListHTML();
+    return;
+  }
+  render();
+}
+
+const SYNC_ICON = { ok: '☁️', pending: '⏳', offline: '📴', error: '⚠️', signedout: '🔒' };
+function setSyncStatus(st) {
+  SYNC.status = st;
+  const el = $('syncBadge');
+  if (el) { el.textContent = syncing() || st === 'signedout' ? (SYNC_ICON[st] || '') : ''; el.title = st; }
+}
+
+// ----- Sync sheets -----
+const AUTH_ERR = {
+  'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/wrong-password': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+  'auth/user-not-found': 'ยังไม่มีบัญชีนี้ กด "สมัครใหม่"', 'auth/email-already-in-use': 'อีเมลนี้สมัครไว้แล้ว กด "เข้าสู่ระบบ"',
+  'auth/weak-password': 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว', 'auth/invalid-email': 'รูปแบบอีเมลไม่ถูกต้อง',
+  'auth/missing-password': 'กรุณาใส่รหัสผ่าน', 'auth/network-request-failed': 'ไม่มีอินเทอร์เน็ต',
+  'auth/too-many-requests': 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่'
+};
+const authMsg = e => AUTH_ERR[e && e.code] || ('ทำไม่สำเร็จ: ' + ((e && (e.code || e.message)) || e));
+
+async function openAuthSheet() {
+  if (!FIREBASE_CONFIG) { toast('ยังไม่ได้ตั้งค่า Firebase'); return; }
+  openSheet(`<h3>☁️ เปิด Sync กับครอบครัว</h3>
+    <div class="hint">เข้าสู่ระบบด้วยอีเมล ใช้บัญชีเดียวกันได้ทุกเครื่อง แต่ละคนในบ้านใช้อีเมลของตัวเอง</div>
+    <label class="field"><span>อีเมล</span><input id="a_email" type="email" autocomplete="username" inputmode="email"></label>
+    <label class="field"><span>รหัสผ่าน (อย่างน้อย 6 ตัว)</span><input id="a_pw" type="password" autocomplete="current-password"></label>
+    <div id="a_msg" class="hint" style="color:#fca5a5"></div>
+    <button class="btn blue" onclick="doAuth('in')">เข้าสู่ระบบ</button>
+    <button class="btn green" onclick="doAuth('up')">สมัครใหม่</button>
+    <button class="btn ghost" onclick="doAuth('reset')">ลืมรหัสผ่าน</button>`);
+  try { await loadSyncLib(); } catch (e) { $('a_msg').textContent = 'โหลดระบบ Sync ไม่ได้ ต้องต่ออินเทอร์เน็ตก่อน'; }
+}
+
+async function doAuth(kind) {
+  const email = $('a_email').value.trim(), pw = $('a_pw').value, msg = $('a_msg');
+  msg.style.color = '#fca5a5'; msg.textContent = 'กำลังดำเนินการ...';
+  try {
+    await loadSyncLib();
+    if (!SYNC.authHooked) { SYNC.authHooked = true; startSync(); }
+    if (kind === 'reset') {
+      if (!email) { msg.textContent = 'ใส่อีเมลก่อน'; return; }
+      await KSync.resetPassword(email);
+      msg.style.color = '#4ade80'; msg.textContent = 'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว'; return;
+    }
+    SYNC.waitingAuth = true;
+    if (kind === 'up') await KSync.signUp(email, pw); else await KSync.signIn(email, pw);
+    msg.style.color = '#4ade80'; msg.textContent = 'เข้าสู่ระบบแล้ว กำลังหาบ้านของคุณ...';
+  } catch (e) { SYNC.waitingAuth = false; msg.textContent = authMsg(e); }
+}
+
+function openHouseSheet() {
+  const n = items.length;
+  openSheet(`<h3>🏠 เลือกบ้าน</h3>
+    <div class="found">
+      <div class="name" style="font-size:16px">สร้างบ้านใหม่</div>
+      <div class="meta" style="white-space:normal">ข้อมูลในเครื่องนี้ (${n} รายการ และประวัติค่าใช้จ่าย) จะเป็นข้อมูลเริ่มต้นของบ้าน แล้วชวนคนอื่นเข้ามาด้วยรหัสเชิญ</div>
+      <label class="field" style="margin:10px 0 0"><span>ชื่อบ้าน</span><input id="h_name" value="${esc('บ้านของ ' + ((SYNC.user && SYNC.user.email) || '').split('@')[0])}"></label>
+      <button class="btn green" onclick="createHouse()">🏠 สร้างบ้าน</button>
+    </div>
+    <div class="found">
+      <div class="name" style="font-size:16px">เข้าร่วมบ้านที่มีอยู่</div>
+      <div class="meta" style="white-space:normal">ใส่รหัสเชิญ 8 ตัวที่ได้จากสมาชิกในบ้าน ข้อมูลในเครื่องนี้จะถูกแทนที่ด้วยข้อมูลของบ้านนั้น (Export ไว้ก่อนถ้าอยากเก็บ)</div>
+      <label class="field" style="margin:10px 0 0"><span>รหัสเชิญ</span><input id="h_code" value="${esc(pendingJoin || '')}" placeholder="เช่น K7PM3QXA" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em"></label>
+      <button class="btn blue" onclick="joinHouse()">🔑 เข้าร่วม</button>
+    </div>
+    <div id="h_msg" class="hint" style="color:#fca5a5"></div>`);
+}
+
+async function createHouse() {
+  const name = $('h_name').value.trim() || 'บ้านของเรา';
+  $('h_msg').textContent = 'กำลังสร้างบ้านและอัปโหลดข้อมูล...';
+  try {
+    const hid = await KSync.createHousehold({ name, items: items.map(({ picked: _, ...i }) => i), history: shopHistory, stores, units });
+    syncState = { hid }; saveSyncState();
+    attach(hid); closeSheet(); setTab('settings');
+    toast('สร้างบ้านแล้ว ☁️ ชวนคนในบ้านด้วยรหัสเชิญได้เลย');
+  } catch (e) { $('h_msg').textContent = 'สร้างไม่สำเร็จ: ' + (e.code || e.message); }
+}
+
+async function joinHouse() {
+  const code = $('h_code').value;
+  if (!code.trim()) { $('h_msg').textContent = 'ใส่รหัสเชิญก่อน'; return; }
+  $('h_msg').textContent = 'กำลังเข้าร่วม...';
+  try {
+    const hid = await KSync.joinHousehold(code);
+    syncState = { hid }; saveSyncState();
+    picked = {};
+    attach(hid); closeSheet(); setTab('inventory');
+    if (pendingJoin) history.replaceState(null, '', location.pathname);
+    toast('เข้าร่วมบ้านแล้ว ☁️');
+  } catch (e) {
+    $('h_msg').textContent = e.message === 'bad-code' ? 'ไม่พบรหัสนี้ ตรวจสอบอีกครั้ง หรือขอรหัสใหม่' : 'เข้าร่วมไม่สำเร็จ: ' + (e.code || e.message);
+  }
+}
+
+function inviteLink() { return `${location.origin}${location.pathname}?join=${SYNC.meta.inviteCode}`; }
+
+async function shareInvite() {
+  const m = SYNC.meta; if (!m) return;
+  const text = `ชวนเข้าบ้าน "${m.name}" ในแอปของใช้ในบ้าน\n1) เปิดลิงก์นี้ใน Safari: ${inviteLink()}\n2) Add to Home Screen\n3) ตั้งค่า › Sync › สมัครด้วยอีเมลของคุณ\nรหัสเชิญ: ${m.inviteCode}`;
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('คัดลอกคำเชิญแล้ว'); } catch (e) { toast('รหัสเชิญ: ' + m.inviteCode); }
+}
+
+async function renewInvite() {
+  if (!confirm('สร้างรหัสเชิญใหม่? รหัสเดิมจะใช้ไม่ได้ (สมาชิกเดิมไม่ได้รับผลกระทบ)')) return;
+  try { await KSync.newInviteCode(SYNC.hid); toast('ได้รหัสใหม่แล้ว'); } catch (e) { toast('ทำไม่สำเร็จ ต้องต่อเน็ต'); }
+}
+
+async function leaveHouse() {
+  if (!confirm('ออกจากบ้านนี้? ข้อมูลล่าสุดยังอยู่ในเครื่องนี้ และกลับไปใช้คนเดียว')) return;
+  const hid = SYNC.hid;
+  detach(); syncState = null; saveSyncState();
+  try { await KSync.leaveHousehold(hid); } catch (e) {}
+  setSyncStatus('nohouse'); render(); toast('ออกจากบ้านแล้ว');
+}
+
+async function syncSignOut() {
+  if (!confirm('ปิด Sync และออกจากระบบ? ข้อมูลล่าสุดจะเก็บไว้ในเครื่องนี้ และใช้คนเดียวต่อได้')) return;
+  detach(); syncState = null; saveSyncState();
+  try { await KSync.signOut(); } catch (e) {}
+  setSyncStatus('off'); render(); toast('ปิด Sync แล้ว — ใช้คนเดียวต่อได้เลย');
+}
+
+function syncPanelHTML() {
+  if (!FIREBASE_CONFIG) return `<div class="panel"><h3>☁️ Sync กับครอบครัว</h3>
+    <div class="hint">ยังไม่ได้เชื่อม Firebase — ตอนนี้ใช้แบบคนเดียว (ข้อมูลอยู่ในเครื่องนี้)</div></div>`;
+  const head = '<div class="panel"><h3>☁️ Sync กับครอบครัว</h3>';
+  if (!SYNC.user) return head + `
+    <div class="hint">${syncState ? '🔒 ออกจากระบบอยู่ เข้าสู่ระบบอีกครั้งเพื่อ Sync ต่อ' : 'ตอนนี้ใช้แบบคนเดียว ข้อมูลอยู่ในเครื่องนี้ เปิด Sync เพื่อใช้ร่วมกับคนในบ้านแบบ real-time'}</div>
+    <button class="btn blue" onclick="openAuthSheet()">${syncState ? '🔑 เข้าสู่ระบบ' : '☁️ เปิด Sync กับครอบครัว'}</button></div>`;
+  if (!SYNC.hid) return head + `
+    <div class="line"><span>บัญชี</span><b>${esc(SYNC.user.email)}</b></div>
+    <button class="btn green" onclick="openHouseSheet()">🏠 สร้างบ้าน / เข้าร่วมบ้าน</button>
+    <button class="btn ghost" onclick="syncSignOut()">ออกจากระบบ</button></div>`;
+  const m = SYNC.meta || {};
+  const st = { ok: '☁️ Sync แล้ว', pending: '⏳ กำลังส่งข้อมูล...', offline: '📴 ออฟไลน์ (จะ Sync เมื่อมีเน็ต)', error: '⚠️ มีปัญหา' }[SYNC.status] || '';
+  const members = Object.entries(m.memberInfo || {}).map(([u, inf]) =>
+    `<div class="line"><span>${u === m.owner ? '👑' : '👤'} ${esc(inf.email || u.slice(0, 6))}${u === SYNC.user.uid ? ' (คุณ)' : ''}</span></div>`).join('');
+  return head + `
+    <div class="line"><span>บ้าน</span><b>${esc(m.name || '...')}</b></div>
+    <div class="line"><span>สถานะ</span><b>${st}</b></div>
+    <div class="line"><span>บัญชี</span><b>${esc(SYNC.user.email)}</b></div>
+    <div style="margin:6px 0 4px;color:var(--muted);font-size:13px">สมาชิก</div>${members}
+    ${m.inviteCode ? `<div class="found" style="margin-top:10px;text-align:center">
+      <div class="meta">รหัสเชิญ</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:.2em;margin:4px 0">${esc(m.inviteCode)}</div>
+      <button class="btn purple" onclick="shareInvite()">📤 ส่งคำเชิญ</button>
+      <button class="btn ghost" onclick="renewInvite()">🔄 สร้างรหัสใหม่</button></div>` : ''}
+    <button class="btn ghost" onclick="leaveHouse()">🚪 ออกจากบ้าน</button>
+    <button class="btn ghost" onclick="syncSignOut()">ปิด Sync / ออกจากระบบ</button></div>`;
+}
+
 // ---------- Bottom sheet ----------
 function openSheet(html) {
   $('sheetBody').innerHTML = html;
@@ -888,6 +1197,11 @@ function closeSheet() {
 // ---------- Start ----------
 render();
 $('ver').textContent = 'v' + APP_VERSION;
+if (FIREBASE_CONFIG && (syncState || pendingJoin)) { SYNC.authHooked = true; startSync(); }
+if (FIREBASE_CONFIG && pendingJoin) setTimeout(() => {
+  setTab('settings');
+  if (!SYNC.user) { toast('สมัครหรือเข้าสู่ระบบก่อน แล้วรหัสเชิญจะใส่ให้อัตโนมัติ'); openAuthSheet(); }
+}, 400);
 
 // ---------- Updates ----------
 // Reads APP_VERSION from the live index.html on GitHub (bypassing every cache) and compares it with the running one.
