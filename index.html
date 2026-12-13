@@ -86,6 +86,16 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .qtybox b{font-size:18px}.qtybox small{font-size:11px;color:var(--muted)}
 .handle{flex-shrink:0;width:38px;height:48px;border:none;border-radius:12px;background:var(--bg);color:var(--muted);font-size:20px;letter-spacing:-4px}
 .swipe.open .handle{color:var(--text)}
+.codebox{display:block;width:100%;border:none;background:transparent;color:var(--text);margin:4px 0;padding:4px}
+.codebox b{display:block;font-size:28px;font-weight:800;letter-spacing:.2em}
+.codebox small{display:block;font-size:12px;color:var(--muted)}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;cursor:pointer}
+.switchrow small{display:block;font-size:12px;color:var(--muted)}
+.switchrow input{position:absolute;opacity:0;pointer-events:none}
+.switchrow i{flex-shrink:0;width:52px;height:32px;border-radius:99px;background:#475569;position:relative;transition:background .2s}
+.switchrow i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
+.switchrow input:checked+i{background:var(--green)}
+.switchrow input:checked+i::after{left:23px}
 .qtysheet{display:flex;align-items:center;justify-content:space-between;background:var(--card2);border-radius:16px;padding:10px;margin:6px 0 14px}
 .qtysheet button{width:72px;height:72px;border:none;border-radius:14px;background:var(--bg);color:var(--text);font-size:34px}
 .qtysheet div{text-align:center}.qtysheet b{display:block;font-size:44px;line-height:1.1}.qtysheet small{color:var(--muted)}
@@ -231,7 +241,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -253,6 +263,8 @@ items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || sto
 
 let tab = 'shopping', filter = 'all', query = '';
 let openSwipe = null;   // id of the inventory row whose action buttons are showing
+let showShareBtns = localStorage.getItem('showShareBtns') !== '0';   // this phone only
+let showInvite = false;  // invite code is hidden until tapped
 let picked = {};
 
 function save() {
@@ -541,10 +553,10 @@ function viewShopping() {
           <div class="meta">ซื้อ ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
         <div class="price">${money(need(i) * i.price)}</div>
       </div>`).join('')}`).join('')}
-    <div class="actions">
+    ${showShareBtns ? `<div class="actions">
       <button class="btn blue" onclick="copyText()">📋 คัดลอก</button>
       ${navigator.share ? `<button class="btn purple" onclick="shareText()">📤 แชร์</button>` : ''}
-    </div>
+    </div>` : ''}
     <button class="btn green" onclick="openRecordSheet()">✅ บันทึกการช้อป${done ? ` (${done})` : ''}</button>
     <details><summary>ดูข้อความสำหรับส่ง</summary><pre>${esc(shoppingText())}</pre></details>`;
 }
@@ -704,8 +716,18 @@ function deleteRecord(id) {
 }
 
 // ---------- Settings ----------
+function setShareBtns(on) {
+  showShareBtns = on;
+  try { localStorage.setItem('showShareBtns', on ? '1' : '0'); } catch (e) {}
+  render();
+}
+
 function viewSettings() {
   return syncPanelHTML() + `
+    <div class="panel"><h3>🛒 หน้าต้องซื้อ</h3>
+      <label class="switchrow"><span>แสดงปุ่ม 📋 คัดลอก และ 📤 แชร์<small>ตั้งค่าเฉพาะเครื่องนี้</small></span>
+        <input type="checkbox" ${showShareBtns ? 'checked' : ''} onchange="setShareBtns(this.checked)"><i></i></label>
+    </div>
     <div class="panel"><h3>🏪 ร้านค้า</h3>
       <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
       <div class="add-line"><input id="newStore" placeholder="เพิ่มร้านใหม่ เช่น T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
@@ -1308,7 +1330,9 @@ function syncPanelHTML() {
     <div style="margin:6px 0 4px;color:var(--muted);font-size:13px">สมาชิก</div>${members}
     ${m.inviteCode ? `<div class="found" style="margin-top:10px;text-align:center">
       <div class="meta">รหัสเชิญ</div>
-      <div style="font-size:28px;font-weight:800;letter-spacing:.2em;margin:4px 0">${esc(m.inviteCode)}</div>
+      <button class="codebox" onclick="showInvite=!showInvite;render()" aria-label="แสดง/ซ่อนรหัสเชิญ">
+        <b>${showInvite ? esc(m.inviteCode) : '••••••••'}</b>
+        <small>${showInvite ? '🙈 แตะเพื่อซ่อน' : '👁️ แตะเพื่อแสดง'}</small></button>
       <button class="btn purple" onclick="shareInvite()">📤 ส่งคำเชิญ</button>
       <button class="btn ghost" onclick="renewInvite()">🔄 สร้างรหัสใหม่</button></div>` : ''}
     <button class="btn ghost" onclick="leaveHouse()">🚪 ออกจากบ้าน</button>
