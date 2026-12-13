@@ -71,10 +71,15 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden;background:#0b1120}
 .swipe .row{margin-bottom:0}
 .swipe .front{position:relative;z-index:1;transition:transform .22s ease;touch-action:pan-y;padding-right:4px}
-.swipe.open .front{transform:translateX(-222px)}
+.swipe.open .front{transform:translateX(calc(-1 * var(--w, 222px)))}
 .row.want{background:rgba(249,115,22,.10);border-color:rgba(249,115,22,.55)}
 .tag.want{background:#ea580c}
-.acts{position:absolute;top:0;right:0;bottom:0;display:flex;width:222px;visibility:hidden}
+.acts{position:absolute;top:0;right:0;bottom:0;display:flex;width:var(--w, 222px);visibility:hidden}
+.act.move{background:#7c3aed}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card2);border-radius:12px;padding:4px;margin:10px 0 0}
+.seg button{border:none;background:transparent;color:var(--muted);padding:9px 6px;border-radius:9px;font-size:15px;font-weight:600}
+.seg button b{font-weight:700;opacity:.8;margin-left:2px}
+.seg button.on{background:var(--blue);color:#fff}
 .swipe.open .acts,.swipe.dragging .acts{visibility:visible}
 .swipe .front{background-color:var(--card2)}
 .swipe .front.low{background:linear-gradient(rgba(239,68,68,.14),rgba(239,68,68,.14)),var(--card2)}
@@ -241,7 +246,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -263,6 +268,7 @@ items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || sto
 
 let tab = 'shopping', filter = 'all', query = '';
 let openSwipe = null;   // id of the inventory row whose action buttons are showing
+let invKind = 'stock';  // which list the 📦 tab shows: 'stock' or 'misc'
 let showShareBtns = localStorage.getItem('showShareBtns') !== '0';   // this phone only
 let showInvite = false;  // invite code is hidden until tapped
 let picked = {};
@@ -283,8 +289,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const money = thb => SYM[currency] + (thb * RATES[currency]).toFixed(2);
 const toBase = v => (parseFloat(v) || 0) / RATES[currency];
 const fromBase = thb => +(thb * RATES[currency]).toFixed(2);
-const isLow = i => i.amount < i.minAmount || !!i.want;
-const need = i => Math.max(i.minAmount - i.amount, i.want ? 1 : 0, 0);
+const isMisc = i => i.kind === 'misc';
+const isOut = i => !isMisc(i) && i.amount < i.minAmount;
+const isLow = i => isOut(i) || !!i.want;
+const need = i => isMisc(i) ? (i.want ? 1 : 0) : Math.max(i.minAmount - i.amount, i.want ? 1 : 0, 0);
 const lowItems = () => items.filter(isLow);
 const opts = (list, sel) => (list.includes(sel) ? list : [sel, ...list]).map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -310,10 +318,14 @@ function render() {
 }
 
 // ---------- Inventory ----------
+function setInvKind(k) { invKind = k; filter = 'all'; openSwipe = null; render(); }
+
 function viewInventory() {
-  const total = items.reduce((s, i) => s + i.amount * i.price, 0);
+  const total = items.filter(i => !isMisc(i)).reduce((s, i) => s + i.amount * i.price, 0);
   const low = lowItems();
   const needTotal = low.reduce((s, i) => s + need(i) * i.price, 0);
+  const nStock = items.filter(i => !isMisc(i)).length, nMisc = items.length - nStock;
+  const segLow = items.filter(i => (invKind === 'misc') === isMisc(i) && isLow(i)).length;
   return `
     <div class="stats">
       <div class="stat g"><small>มูลค่าของในบ้าน</small><b>${money(total)}</b></div>
@@ -323,33 +335,40 @@ function viewInventory() {
       <input class="search" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML()">
       <button class="scan-btn" onclick="openScanner('add')">📷 สแกน</button>
     </div>
+    <div class="seg">
+      <button class="${invKind === 'stock' ? 'on' : ''}" onclick="setInvKind('stock')">📦 สต็อก <b>${nStock}</b></button>
+      <button class="${invKind === 'misc' ? 'on' : ''}" onclick="setInvKind('misc')">🧺 เบ็ดเตล็ด <b>${nMisc}</b></button>
+    </div>
+    ${invKind === 'misc' ? '<div class="hint">ของที่ไม่ได้ซื้อประจำ (ผัก ผลไม้ เสื้อผ้า ฯลฯ) — ไม่นับจำนวน ไม่มีขั้นต่ำ ปัดซ้าย › ต้องซื้อ เมื่ออยากซื้อ และใช้บันทึกค่าใช้จ่าย</div>' : ''}
     <div class="chips">
-      <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">ทั้งหมด ${items.length}</button>
-      <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">ต้องซื้อ ${low.length}</button>
+      <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">ทั้งหมด ${invKind === 'misc' ? nMisc : nStock}</button>
+      <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">ต้องซื้อ ${segLow}</button>
     </div>
     <div id="invList">${invListHTML()}</div>`;
 }
 
 function invListHTML() {
   const q = query.trim().toLowerCase();
-  const list = items.filter(i => (filter === 'all' || isLow(i)) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
-  if (!list.length) return `<div class="empty">${items.length ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
+  const list = items.filter(i => (invKind === 'misc') === isMisc(i) && (filter === 'all' || isLow(i)) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
+  if (!list.length) return `<div class="empty">${q || filter === 'low' ? 'ไม่พบรายการ' : invKind === 'misc' ? 'ยังไม่มีของเบ็ดเตล็ด<br>กดปุ่ม + เพื่อเพิ่ม หรือย้ายจากสต็อก (ปัดซ้าย › ย้าย)' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
   return list.map(i => {
-    const low = i.amount < i.minAmount;
-    const n = items.indexOf(i) + 1;
+    const misc = isMisc(i), low = isOut(i);
+    const n = list.indexOf(i) + 1;
     const tag = low ? '<span class="tag">หมด</span>' : i.want ? '<span class="tag want">ต้องซื้อ</span>' : '';
-    return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}">
+    const acts = misc ? 3 : 4;
+    return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}" style="--w:${acts * 74}px">
       <div class="acts">
-        <button class="act out" onclick="markOut(${i.id})">หมด</button>
+        ${misc ? '' : `<button class="act out" onclick="markOut(${i.id})">หมด</button>`}
         <button class="act buy" onclick="toggleWant(${i.id})">${i.want ? 'ไม่ต้อง<br>ซื้อแล้ว' : 'ต้องซื้อ'}</button>
+        <button class="act move" onclick="moveKind(${i.id})">ย้ายไป<br>${misc ? 'สต็อก' : 'เบ็ดเตล็ด'}</button>
         <button class="act cancel" onclick="closeSwipe()">ยกเลิก</button>
       </div>
       <div class="row front ${low ? 'low' : i.want ? 'want' : ''}">
         <div class="row-main" onclick="openItemSheet(${i.id})">
           <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${tag}</div>
-          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}${i.barcode ? ' · 🏷️' : ''}</div>
+          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · ขั้นต่ำ ${i.minAmount}`}${i.barcode ? ' · 🏷️' : ''}</div>
         </div>
-        <button class="qtybox" onclick="openQty(${i.id})" aria-label="จำนวนที่เหลือ"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>
+        ${misc ? '' : `<button class="qtybox" onclick="openQty(${i.id})" aria-label="จำนวนที่เหลือ"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>`}
         <button class="handle" onclick="toggleSwipe(${i.id})" aria-label="ตัวเลือก">‹‹</button>
       </div>
     </div>`;
@@ -369,9 +388,8 @@ function syncSwipeDom() {
 // "หมด": nothing left, and put it on the shopping list
 function markOut(id) {
   const it = items.find(x => x.id === id); if (!it) return;
-  const delta = -it.amount;
   it.amount = 0; it.want = true; openSwipe = null;
-  if (syncing()) KSync.changeAmount(SYNC.hid, id, delta, { want: true });
+  if (syncing()) KSync.setFields(SYNC.hid, id, { amount: 0, want: true });
   save(); render(); toast(`"${it.name}" หมดแล้ว — เพิ่มในรายการต้องซื้อ`);
 }
 
@@ -379,19 +397,20 @@ function markOut(id) {
 function toggleWant(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   it.want = !it.want; openSwipe = null;
-  if (syncing()) KSync.changeAmount(SYNC.hid, id, 0, { want: it.want });
+  if (syncing()) KSync.setFields(SYNC.hid, id, { want: it.want });
   save(); render(); toast(it.want ? `เพิ่ม "${it.name}" ในรายการต้องซื้อ` : `เอา "${it.name}" ออกจากรายการต้องซื้อ`);
 }
 
 // Swipe a row left to show the actions; swipe right (or tap elsewhere) to hide them.
 (function swipeGestures() {
-  const W = 222;           // width of the three action buttons
+  let W = 222;           // width of this row's action buttons (set on touchstart)
   let row = null, front = null, x0 = 0, y0 = 0, base = 0, dx = 0, dragging = false, decided = false, justDragged = false;
   document.addEventListener('touchstart', e => {
     const f = e.target.closest('.swipe .front');
     if (!f) { if (openSwipe !== null && !e.target.closest('.swipe .acts')) closeSwipe(); return; }
     row = f.parentElement; front = f; decided = false; dragging = false; dx = 0;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    W = row.querySelector('.acts').offsetWidth || 222;
     base = row.classList.contains('open') ? -W : 0;
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -444,8 +463,17 @@ function qtySet(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   const v = parseFloat($('q_set').value);
   if (isNaN(v) || v < 0) { toast('ใส่ตัวเลข 0 ขึ้นไป'); return; }
-  step(id, +(v - it.amount).toFixed(2));
-  closeSheet();
+  it.amount = +v.toFixed(2);
+  if (syncing()) KSync.setFields(SYNC.hid, id, { amount: it.amount });
+  save(); render(); closeSheet();
+}
+
+// Move an item between 📦 สต็อก and 🧺 เบ็ดเตล็ด
+function moveKind(id) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  it.kind = isMisc(it) ? 'stock' : 'misc'; openSwipe = null;
+  if (syncing()) KSync.setFields(SYNC.hid, id, { kind: it.kind });
+  save(); render(); toast(`ย้าย "${it.name}" ไป${isMisc(it) ? 'เบ็ดเตล็ด' : 'สต็อก'}แล้ว`);
 }
 
 function step(id, d) {
@@ -460,19 +488,23 @@ function step(id, d) {
 
 // preset = values to show instead of the saved ones (used after scanning)
 function openItemSheet(id, preset) {
-  const base = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0], barcode: '' };
+  const base = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0], barcode: '', kind: tab === 'inventory' ? invKind : 'stock' };
   const it = { ...base, ...(preset || {}) };
   openSheet(`
     <h3>${id ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
     ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 สแกน Barcode / QR เพื่อกรอกอัตโนมัติ</button>`}
     <label class="field"><span>ชื่อรายการ <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
-    <div class="grid2">
+    <div class="field"><span>หมวด</span>
+      <div class="seg" style="margin:0" id="f_kind" data-kind="${isMisc(it) ? 'misc' : 'stock'}">
+        <button type="button" class="${isMisc(it) ? '' : 'on'}" onclick="pickKind('stock')">📦 สต็อก</button>
+        <button type="button" class="${isMisc(it) ? 'on' : ''}" onclick="pickKind('misc')">🧺 เบ็ดเตล็ด</button></div></div>
+    <div class="grid2 stockonly" ${isMisc(it) ? 'hidden' : ''}>
       <label class="field"><span>จำนวนที่มี</span><input id="f_amount" type="number" inputmode="decimal" value="${it.amount}"></label>
-      <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
+      <label class="field"><span>จำนวนขั้นต่ำ</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
     </div>
     <div class="grid2">
       <label class="field"><span>ราคา/หน่วย (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${it.price ? fromBase(it.price) : ''}"></label>
-      <label class="field"><span>จำนวนขั้นต่ำ</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
+      <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
     </div>
     <label class="field"><span>ร้านค้า</span><select id="f_store">${opts(stores, it.store)}</select></label>
     <div class="field"><span>Barcode / QR</span>
@@ -482,9 +514,16 @@ function openItemSheet(id, preset) {
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
 }
 
+function pickKind(k) {
+  $('f_kind').dataset.kind = k;
+  $('f_kind').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', (n === 1) === (k === 'misc')));
+  document.querySelectorAll('.stockonly').forEach(el => el.hidden = k === 'misc');
+}
+
 function readItemForm() {
   const min = parseFloat($('f_min').value);
   return {
+    kind: $('f_kind').dataset.kind,
     name: $('f_name').value.trim(),
     amount: Math.max(0, parseFloat($('f_amount').value) || 0),
     unit: $('f_unit').value,
@@ -620,11 +659,14 @@ function saveRecord() {
     if (qty <= 0) return;
     const price = toBase($('rp_' + i.id).value);
     i.price = price;
-    i.amount = +(i.amount + qty).toFixed(2);
     i.want = false;
-    if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false, want: false });
+    if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, { price, picked: false, want: false }); }
+    else {
+      i.amount = +(i.amount + qty).toFixed(2);
+      if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false, want: false });
+    }
     boughtIds.add(String(i.id));
-    bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store });
+    bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store, kind: isMisc(i) ? 'misc' : 'stock' });
     total += price * qty;
   });
   if (!bought.length) { toast('กรุณาเลือกของที่ซื้อ'); return; }
@@ -660,8 +702,11 @@ function viewExpense() {
   thisM.forEach(r => r.items.forEach(it => counts[it.name] = (counts[it.name] || 0) + 1));
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
-  const storeSum = {};
-  thisM.forEach(r => r.items.forEach(it => storeSum[it.store] = (storeSum[it.store] || 0) + it.price * it.quantity));
+  const storeSum = {}, kindSum = { stock: 0, misc: 0 };
+  thisM.forEach(r => r.items.forEach(it => {
+    storeSum[it.store] = (storeSum[it.store] || 0) + it.price * it.quantity;
+    kindSum[it.kind === 'misc' ? 'misc' : 'stock'] += it.price * it.quantity;
+  }));
 
   const months = [];
   for (let k = 5; k >= 0; k--) {
@@ -687,6 +732,10 @@ function viewExpense() {
       ${months.map(m => `<div class="line"><span>${m.label}</span><b>${money(m.v)}</b></div>
         <div class="bar"><i style="width:${max ? m.v / max * 100 : 0}%"></i></div>`).join('')}
     </div>
+
+    ${kindSum.misc > 0 ? `<div class="panel"><h3>🗂️ แยกตามหมวด (เดือนนี้)</h3>
+      <div class="line"><span>📦 สต็อก</span><b>${money(kindSum.stock)}</b></div>
+      <div class="line"><span>🧺 เบ็ดเตล็ด</span><b>${money(kindSum.misc)}</b></div></div>` : ''}
 
     ${Object.keys(storeSum).length ? `<div class="panel"><h3>🏪 แยกตามร้าน (เดือนนี้)</h3>
       ${Object.entries(storeSum).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="line"><span>${esc(s)}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
@@ -1156,7 +1205,7 @@ function attach(hid) {
       save(); softRender();
     },
     onItems: list => {
-      items = list.map(i => ({ ...i, unit: i.unit || 'ชิ้น', store: i.store || stores[0], amount: Math.max(0, +i.amount || 0) }))
+      items = list.map(i => ({ ...i, unit: i.unit || 'ชิ้น', store: i.store || stores[0], amount: typeof i.amount === 'number' ? Math.max(0, i.amount) : 0 }))
         .sort((a, b) => a.id - b.id);
       picked = {}; items.forEach(i => { if (i.picked) picked[i.id] = true; });
       save(); softRender();
