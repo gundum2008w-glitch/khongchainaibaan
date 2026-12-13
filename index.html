@@ -67,6 +67,28 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .meta{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:11px;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .stepper{display:flex;align-items:center;background:var(--bg);border-radius:12px;flex-shrink:0}
+/* inventory row: swipe left for actions */
+.swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden;background:#0b1120}
+.swipe .row{margin-bottom:0}
+.swipe .front{position:relative;z-index:1;transition:transform .22s ease;touch-action:pan-y;padding-right:4px}
+.swipe.open .front{transform:translateX(-222px)}
+.row.want{background:rgba(249,115,22,.10);border-color:rgba(249,115,22,.55)}
+.tag.want{background:#ea580c}
+.acts{position:absolute;top:0;right:0;bottom:0;display:flex;width:222px;visibility:hidden}
+.swipe.open .acts,.swipe.dragging .acts{visibility:visible}
+.swipe .front{background-color:var(--card2)}
+.swipe .front.low{background:linear-gradient(rgba(239,68,68,.14),rgba(239,68,68,.14)),var(--card2)}
+.swipe .front.want{background:linear-gradient(rgba(249,115,22,.12),rgba(249,115,22,.12)),var(--card2)}
+.act{flex:1;border:none;color:#fff;font-size:14px;font-weight:700;line-height:1.2}
+.act.out{background:#dc2626}.act.buy{background:#ea580c}.act.cancel{background:#475569}
+.qtybox{flex-shrink:0;min-width:62px;height:48px;border:none;border-radius:12px;background:var(--bg);color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0 8px}
+.qtybox b{font-size:18px}.qtybox small{font-size:11px;color:var(--muted)}
+.handle{flex-shrink:0;width:38px;height:48px;border:none;border-radius:12px;background:var(--bg);color:var(--muted);font-size:20px;letter-spacing:-4px}
+.swipe.open .handle{color:var(--text)}
+.qtysheet{display:flex;align-items:center;justify-content:space-between;background:var(--card2);border-radius:16px;padding:10px;margin:6px 0 14px}
+.qtysheet button{width:72px;height:72px;border:none;border-radius:14px;background:var(--bg);color:var(--text);font-size:34px}
+.qtysheet div{text-align:center}.qtysheet b{display:block;font-size:44px;line-height:1.1}.qtysheet small{color:var(--muted)}
 .stepper button{width:40px;height:40px;border:none;background:none;color:var(--text);font-size:22px;line-height:1}
 .qty{min-width:46px;text-align:center;font-weight:700;font-size:15px;line-height:1.1}
 .qty small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
@@ -195,8 +217,8 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <button id="fab" class="fab" onclick="openItemSheet(0)" aria-label="เพิ่มรายการ">+</button>
 
 <nav class="tabbar">
-  <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>คลังของ</button>
   <button class="tab" data-tab="shopping" onclick="setTab('shopping')"><span class="ic">🛒</span>ต้องซื้อ<span id="badge" class="badge" hidden></span></button>
+  <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>คลังของ</button>
   <button class="tab" data-tab="expense" onclick="setTab('expense')"><span class="ic">📊</span>ค่าใช้จ่าย</button>
   <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="ic">⚙️</span>ตั้งค่า</button>
 </nav>
@@ -209,7 +231,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.3.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -229,7 +251,8 @@ let units = load('units') || ['ชิ้น', 'ถาด', 'ฟอง', 'ขว�
 let shopHistory = load('shoppingHistory') || [];
 items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
 
-let tab = 'inventory', filter = 'all', query = '';
+let tab = 'shopping', filter = 'all', query = '';
+let openSwipe = null;   // id of the inventory row whose action buttons are showing
 let picked = {};
 
 function save() {
@@ -248,8 +271,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const money = thb => SYM[currency] + (thb * RATES[currency]).toFixed(2);
 const toBase = v => (parseFloat(v) || 0) / RATES[currency];
 const fromBase = thb => +(thb * RATES[currency]).toFixed(2);
-const need = i => Math.max(i.minAmount - i.amount, 0);
-const lowItems = () => items.filter(i => i.amount < i.minAmount);
+const isLow = i => i.amount < i.minAmount || !!i.want;
+const need = i => Math.max(i.minAmount - i.amount, i.want ? 1 : 0, 0);
+const lowItems = () => items.filter(isLow);
 const opts = (list, sel) => (list.includes(sel) ? list : [sel, ...list]).map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -296,23 +320,120 @@ function viewInventory() {
 
 function invListHTML() {
   const q = query.trim().toLowerCase();
-  const list = items.filter(i => (filter === 'all' || i.amount < i.minAmount) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
+  const list = items.filter(i => (filter === 'all' || isLow(i)) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
   if (!list.length) return `<div class="empty">${items.length ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
   return list.map(i => {
     const low = i.amount < i.minAmount;
     const n = items.indexOf(i) + 1;
-    return `<div class="row ${low ? 'low' : ''}">
-      <div class="row-main" onclick="openItemSheet(${i.id})">
-        <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${low ? '<span class="tag">หมด</span>' : ''}</div>
-        <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}${i.barcode ? ' · 🏷️' : ''}</div>
+    const tag = low ? '<span class="tag">หมด</span>' : i.want ? '<span class="tag want">ต้องซื้อ</span>' : '';
+    return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}">
+      <div class="acts">
+        <button class="act out" onclick="markOut(${i.id})">หมด</button>
+        <button class="act buy" onclick="toggleWant(${i.id})">${i.want ? 'ไม่ต้อง<br>ซื้อแล้ว' : 'ต้องซื้อ'}</button>
+        <button class="act cancel" onclick="closeSwipe()">ยกเลิก</button>
       </div>
-      <div class="stepper">
-        <button onclick="step(${i.id},-1)" aria-label="ลด">−</button>
-        <span class="qty">${i.amount}<small>${esc(i.unit)}</small></span>
-        <button onclick="step(${i.id},1)" aria-label="เพิ่ม">+</button>
+      <div class="row front ${low ? 'low' : i.want ? 'want' : ''}">
+        <div class="row-main" onclick="openItemSheet(${i.id})">
+          <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${tag}</div>
+          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)} · ขั้นต่ำ ${i.minAmount}${i.barcode ? ' · 🏷️' : ''}</div>
+        </div>
+        <button class="qtybox" onclick="openQty(${i.id})" aria-label="จำนวนที่เหลือ"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>
+        <button class="handle" onclick="toggleSwipe(${i.id})" aria-label="ตัวเลือก">‹‹</button>
       </div>
     </div>`;
   }).join('');
+}
+
+// ----- Row actions ([B] swipe left) -----
+function toggleSwipe(id) { openSwipe = openSwipe === id ? null : id; syncSwipeDom(); }
+function closeSwipe() { openSwipe = null; syncSwipeDom(); }
+function syncSwipeDom() {
+  document.querySelectorAll('.swipe').forEach(el => {
+    el.classList.toggle('open', +el.dataset.id === openSwipe);
+    el.querySelector('.front').style.transform = '';
+  });
+}
+
+// "หมด": nothing left, and put it on the shopping list
+function markOut(id) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  const delta = -it.amount;
+  it.amount = 0; it.want = true; openSwipe = null;
+  if (syncing()) KSync.changeAmount(SYNC.hid, id, delta, { want: true });
+  save(); render(); toast(`"${it.name}" หมดแล้ว — เพิ่มในรายการต้องซื้อ`);
+}
+
+// "ต้องซื้อ": put on the shopping list even though some is left (tap again to take it off)
+function toggleWant(id) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  it.want = !it.want; openSwipe = null;
+  if (syncing()) KSync.changeAmount(SYNC.hid, id, 0, { want: it.want });
+  save(); render(); toast(it.want ? `เพิ่ม "${it.name}" ในรายการต้องซื้อ` : `เอา "${it.name}" ออกจากรายการต้องซื้อ`);
+}
+
+// Swipe a row left to show the actions; swipe right (or tap elsewhere) to hide them.
+(function swipeGestures() {
+  const W = 222;           // width of the three action buttons
+  let row = null, front = null, x0 = 0, y0 = 0, base = 0, dx = 0, dragging = false, decided = false, justDragged = false;
+  document.addEventListener('touchstart', e => {
+    const f = e.target.closest('.swipe .front');
+    if (!f) { if (openSwipe !== null && !e.target.closest('.swipe .acts')) closeSwipe(); return; }
+    row = f.parentElement; front = f; decided = false; dragging = false; dx = 0;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    base = row.classList.contains('open') ? -W : 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!row) return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (!decided) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      decided = true; dragging = Math.abs(mx) > Math.abs(my);
+      if (!dragging) { row = null; return; }
+      if (openSwipe !== null && openSwipe !== +row.dataset.id) closeSwipe();
+      front.style.transition = 'none'; row.classList.add('dragging');
+    }
+    if (!dragging) return;
+    dx = Math.min(0, Math.max(-W - 30, base + mx));
+    front.style.transform = `translateX(${dx}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!row || !dragging) { row = null; return; }
+    front.style.transition = ''; row.classList.remove('dragging');
+    openSwipe = dx < -W / 3 ? +row.dataset.id : null;
+    row = null; dragging = false; syncSwipeDom();
+    justDragged = true; setTimeout(() => { justDragged = false; }, 350);
+  });
+  // a tap that ends a drag shouldn't also open the edit sheet
+  document.addEventListener('click', e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
+
+// ----- [A] amount box: quick adjust -----
+function openQty(id) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  closeSwipe();
+  openSheet(`
+    <h3>${esc(it.name)}</h3>
+    <div class="hint">จำนวนที่เหลือในบ้าน · ขั้นต่ำ ${it.minAmount} ${esc(it.unit)}</div>
+    <div class="qtysheet">
+      <button onclick="qtyStep(${id},-1)" aria-label="ลด">−</button>
+      <div><b id="q_val">${it.amount}</b><small>${esc(it.unit)}</small></div>
+      <button onclick="qtyStep(${id},1)" aria-label="เพิ่ม">+</button>
+    </div>
+    <div class="add-line"><input id="q_set" type="number" inputmode="decimal" placeholder="หรือพิมพ์จำนวน" onkeydown="if(event.key==='Enter')qtySet(${id})">
+      <button class="btn blue" onclick="qtySet(${id})">ตั้งค่า</button></div>
+    <button class="btn ghost" onclick="closeSheet()">เสร็จ</button>`);
+}
+function qtyStep(id, d) {
+  step(id, d);
+  const it = items.find(x => x.id === id);
+  if (it && $('q_val')) $('q_val').textContent = it.amount;
+}
+function qtySet(id) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  const v = parseFloat($('q_set').value);
+  if (isNaN(v) || v < 0) { toast('ใส่ตัวเลข 0 ขึ้นไป'); return; }
+  step(id, +(v - it.amount).toFixed(2));
+  closeSheet();
 }
 
 function step(id, d) {
@@ -397,6 +518,8 @@ function shoppingText() {
 function viewShopping() {
   const low = lowItems();
   if (!low.length) return `<div class="empty big"><span>✅</span><br>ของครบทุกอย่าง!</div>
+    <div class="hint" style="text-align:center">ของที่หมดหรือเหลือน้อยกว่าขั้นต่ำจะมาอยู่ที่นี่เอง<br>หรือไปที่ 📦 คลังของ แล้วปัดรายการไปทางซ้าย › ต้องซื้อ</div>
+    <button class="btn blue" onclick="setTab('inventory')">📦 ไปที่คลังของ</button>
     <button class="btn green" onclick="openRecordSheet()">🧾 บันทึกการช้อปอื่นๆ</button>`;
   const total = low.reduce((s, i) => s + need(i) * i.price, 0);
   const done = low.filter(i => picked[i.id]).length;
@@ -486,7 +609,8 @@ function saveRecord() {
     const price = toBase($('rp_' + i.id).value);
     i.price = price;
     i.amount = +(i.amount + qty).toFixed(2);
-    if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false });
+    i.want = false;
+    if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false, want: false });
     boughtIds.add(String(i.id));
     bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store });
     total += price * qty;
@@ -598,6 +722,9 @@ function viewSettings() {
         <button class="btn green" onclick="exportData()">⬇️ Export</button>
         <label class="btn purple" style="margin:0">⬆️ Import<input type="file" accept=".json,application/json" onchange="importData(event)" hidden></label>
       </div>
+    </div>
+    <div class="panel"><h3>📖 คู่มือ</h3>
+      <a class="btn blue" style="text-decoration:none" href="User-Manual.html">📖 เปิดคู่มือการใช้งาน</a>
     </div>
     <div class="panel"><h3>ℹ️ เวอร์ชันแอป</h3>
       <div class="line"><span>เวอร์ชันที่ใช้อยู่</span><b>v${APP_VERSION}</b></div>
