@@ -209,7 +209,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -947,7 +947,14 @@ async function backToForm() {
 
 // ---------- Sync with family (optional) ----------
 // Paste the Firebase web config here to enable the "Sync กับครอบครัว" option. Without it the app is solo-only.
-const FIREBASE_CONFIG = window.KSYNC_TEST_CONFIG || null;
+const FIREBASE_CONFIG = window.KSYNC_TEST_CONFIG || {
+  apiKey: 'AIzaSyCQ7ovhQ33CrxVdpnIkxPlewxMjE2O1klM',
+  authDomain: 'khongchainaibaan-a3e47.firebaseapp.com',
+  projectId: 'khongchainaibaan-a3e47',
+  storageBucket: 'khongchainaibaan-a3e47.firebasestorage.app',
+  messagingSenderId: '757147514121',
+  appId: '1:757147514121:web:d3a0081626507497b3cfd8'
+};
 
 const SYNC = { hid: null, user: null, meta: null, status: 'off', unsub: null, libLoading: null, waitingAuth: false };
 let syncState = load('syncState');          // { hid } while this phone is in a household
