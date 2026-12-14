@@ -13,6 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <script src="zxing-reader.js"></script>
 <script src="zxing-js.min.js"></script>
+<script src="kidfood.js"></script>
 <title>ของใช้ในบ้าน</title>
 <style>
 :root{
@@ -201,11 +202,12 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 .fab{position:fixed;right:18px;bottom:calc(78px + var(--sb));z-index:30;width:58px;height:58px;border-radius:50%;border:none;
   background:var(--blue);color:#fff;font-size:32px;line-height:1;box-shadow:0 8px 24px rgba(37,99,235,.5);
   display:flex;align-items:center;justify-content:center}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;
   padding:6px 4px calc(6px + var(--sb));background:rgba(17,24,39,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line)}
 .tab{position:relative;background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;
   font-size:11px;padding:4px 0}
+.tab[hidden]{display:none}
 .tab .ic{font-size:22px;line-height:1.1;filter:grayscale(1);opacity:.7}
 .tab.active{color:#fff}.tab.active .ic{filter:none;opacity:1}
 .badge{position:absolute;top:0;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;font-weight:700;
@@ -249,6 +251,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <nav class="tabbar">
   <button class="tab" data-tab="shopping" onclick="setTab('shopping')"><span class="ic">🛒</span>ต้องซื้อ<span id="badge" class="badge" hidden></span></button>
   <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>คลังของ</button>
+  <button class="tab" data-tab="kidfood" id="kfTab" onclick="setTab('kidfood')"><span class="ic">🍱</span>อาหารลูก</button>
   <button class="tab" data-tab="expense" onclick="setTab('expense')"><span class="ic">📊</span>ค่าใช้จ่าย</button>
   <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="ic">⚙️</span>ตั้งค่า</button>
 </nav>
@@ -261,8 +264,8 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.6.2';
-const APP_DATE = '12 ธ.ค. 2026';
+const APP_VERSION = '2.7.0';
+const APP_DATE = '14 ธ.ค. 2026';
 
 // ---------- Data ----------
 const RATES = { THB: 1, USD: 0.028, CAD: 0.039 };   // base currency = THB (same as earlier versions)
@@ -324,7 +327,9 @@ function setFilter(f) { filter = f; render(); }
 
 function render() {
   $('cur').value = currency;
-  const views = { inventory: viewInventory, shopping: viewShopping, expense: viewExpense, settings: viewSettings };
+  $('kfTab').hidden = !kfTabVisible();
+  if (tab === 'kidfood' && !kfTabVisible()) tab = 'shopping';
+  const views = { inventory: viewInventory, shopping: viewShopping, kidfood: viewKidFood, expense: viewExpense, settings: viewSettings };
   $('view').innerHTML = views[tab]();
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   $('fab').style.display = tab === 'inventory' ? 'flex' : 'none';
@@ -904,6 +909,10 @@ function viewSettings() {
       <label class="switchrow"><span>แสดงปุ่ม 📋 คัดลอก และ 📤 แชร์<small>ตั้งค่าเฉพาะเครื่องนี้</small></span>
         <input type="checkbox" ${showShareBtns ? 'checked' : ''} onchange="setShareBtns(this.checked)"><i></i></label>
     </div>
+    <div class="panel"><h3>🍱 อาหารลูก</h3>
+      <label class="switchrow"><span>แสดงแท็บอาหารลูก<small>วางแผนมื้อเช้าและกล่องข้าว · ตั้งค่าเฉพาะเครื่องนี้</small></span>
+        <input type="checkbox" ${kfTabVisible() ? 'checked' : ''} onchange="localStorage.setItem('kfShowTab',this.checked?'1':'0');render()"><i></i></label>
+    </div>
     <div class="panel"><h3>🏪 ร้านค้า</h3>
       <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
       <div class="add-line"><input id="newStore" placeholder="เพิ่มร้านใหม่ เช่น T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
@@ -915,7 +924,7 @@ function viewSettings() {
         <button class="btn green" onclick="addTo('units','newUnit')">เพิ่ม</button></div>
     </div>
     <div class="panel"><h3>💾 สำรองข้อมูล</h3>
-      <div class="hint">Export จะรวมทุกอย่าง: รายการของ ร้าน หน่วย และประวัติค่าใช้จ่าย บน iPhone เลือก "Save to Files" เพื่อเก็บใน iCloud Drive</div>
+      <div class="hint">Export จะรวมทุกอย่าง: รายการของ ร้าน หน่วย ประวัติค่าใช้จ่าย และข้อมูลอาหารลูก บน iPhone เลือก "Save to Files" เพื่อเก็บใน iCloud Drive</div>
       <div class="actions">
         <button class="btn green" onclick="exportData()">⬇️ Export</button>
         <label class="btn purple" style="margin:0">⬆️ Import<input type="file" accept=".json,application/json" onchange="importData(event)" hidden></label>
@@ -950,7 +959,7 @@ function removeFrom(which, k) {
 }
 
 async function exportData() {
-  const json = JSON.stringify({ version: 2, items, stores, units, shoppingHistory: shopHistory, currency }, null, 2);
+  const json = JSON.stringify({ version: 2, items, stores, units, shoppingHistory: shopHistory, currency, kidFood: KF.docs }, null, 2);
   const name = `khongchai-backup-${todayStr()}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -978,6 +987,10 @@ function importData(ev) {
         if (Array.isArray(d.units)) units = d.units;
         if (Array.isArray(d.shoppingHistory)) shopHistory = d.shoppingHistory;
         if (RATES[d.currency]) currency = d.currency;
+        if (d.kidFood && typeof d.kidFood === 'object') {
+          KF.docs = d.kidFood; kfSave();
+          if (kfLive()) KSync.putKidFoodMany(SYNC.hid, Object.entries(KF.docs)).catch(() => {});
+        }
       }
       items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
       picked = {};
@@ -1323,6 +1336,7 @@ function attach(hid) {
   detach();
   SYNC.hid = hid;
   setSyncStatus('pending');
+  kfAttach(hid);
   SYNC.unsub = KSync.subscribe(hid, {
     onMeta: (m, fromCache) => {
       if (!m || !(m.members || []).includes(SYNC.user && SYNC.user.uid)) { if (!fromCache) leftHousehold(); return; }
@@ -1344,7 +1358,7 @@ function attach(hid) {
   });
 }
 
-function detach() { if (SYNC.unsub) { SYNC.unsub(); SYNC.unsub = null; } SYNC.hid = null; SYNC.meta = null; }
+function detach() { if (SYNC.unsub) { SYNC.unsub(); SYNC.unsub = null; } SYNC.hid = null; SYNC.meta = null; kfDetach(); }
 
 function leftHousehold() {
   detach(); syncState = null; saveSyncState();
@@ -1435,6 +1449,7 @@ async function createHouse() {
   try {
     const hid = await KSync.createHousehold({ name, items: items.map(({ picked: _, ...i }) => i), history: shopHistory, stores, units });
     syncState = { hid }; saveSyncState();
+    await kfUploadAll(hid);
     attach(hid); closeSheet(); setTab('settings');
     toast('สร้างบ้านแล้ว ☁️ ชวนคนในบ้านด้วยรหัสเชิญได้เลย');
   } catch (e) { $('h_msg').textContent = 'สร้างไม่สำเร็จ: ' + (e.code || e.message); }
@@ -1447,7 +1462,7 @@ async function joinHouse() {
   try {
     const hid = await KSync.joinHousehold(code);
     syncState = { hid }; saveSyncState();
-    picked = {};
+    picked = {}; kfBeforeJoin(hid);
     attach(hid); closeSheet(); setTab('inventory');
     if (pendingJoin) history.replaceState(null, '', location.pathname);
     toast('เข้าร่วมบ้านแล้ว ☁️');

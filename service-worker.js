@@ -2,7 +2,7 @@
 // so a new version number in index.html automatically creates a fresh cache.
 const VERSION = new URL(self.location.href).searchParams.get('v') || '0';
 const CACHE = 'khongchai-' + VERSION;
-const ASSETS = ['./', './index.html', './manifest.json', './zxing-reader.js', './zxing_reader.wasm',
+const ASSETS = ['./', './index.html', './kidfood.js', './manifest.json', './zxing-reader.js', './zxing_reader.wasm', './zxing-js.min.js',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
