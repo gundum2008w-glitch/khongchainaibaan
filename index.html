@@ -101,6 +101,15 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .switchrow i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
 .switchrow input:checked+i{background:var(--green)}
 .switchrow input:checked+i::after{left:23px}
+.tag.soon{background:#ca8a04}
+.remind{background:var(--card2);border:1px solid rgba(250,204,21,.45);border-radius:14px;padding:12px;margin-bottom:10px}
+.remind.over{border-color:rgba(239,68,68,.6)}
+.remind .name{font-size:16px}
+.remind-acts{display:flex;gap:8px;margin-top:10px}
+.remind-acts .btn{margin:0;padding:10px 6px;font-size:14px}
+.remind-banner{display:flex;justify-content:space-between;align-items:center;width:100%;border:1px solid rgba(250,204,21,.5);background:rgba(250,204,21,.12);
+  color:#fde68a;border-radius:12px;padding:11px 14px;font-size:15px;font-weight:600;margin-bottom:12px}
+.remind-banner span{color:var(--text)}
 .qtysheet{display:flex;align-items:center;justify-content:space-between;background:var(--card2);border-radius:16px;padding:10px;margin:6px 0 14px}
 .qtysheet button{width:72px;height:72px;border:none;border-radius:14px;background:var(--bg);color:var(--text);font-size:34px}
 .qtysheet div{text-align:center}.qtysheet b{display:block;font-size:44px;line-height:1.1}.qtysheet small{color:var(--muted)}
@@ -246,7 +255,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.6.0';
 const APP_DATE = '12 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -354,7 +363,9 @@ function invListHTML() {
   return list.map(i => {
     const misc = isMisc(i), low = isOut(i);
     const n = list.indexOf(i) + 1;
-    const tag = low ? '<span class="tag">หมด</span>' : i.want ? '<span class="tag want">ต้องซื้อ</span>' : '';
+    const ls = lifeState(i);
+    const tag = low ? '<span class="tag">หมด</span>' : i.want ? '<span class="tag want">ต้องซื้อ</span>'
+      : ls ? `<span class="tag soon">${ls === 'over' ? 'ถึงกำหนด' : 'ใกล้หมด'}</span>` : '';
     const acts = misc ? 3 : 4;
     return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}" style="--w:${acts * 74}px">
       <div class="acts">
@@ -373,6 +384,67 @@ function invListHTML() {
       </div>
     </div>`;
   }).join('');
+}
+
+// ----- "Running out soon" reminders -----
+// An item can say how long it usually lasts after buying (lifeDays) and how many days before that to warn (remindDays).
+// boughtAt is set when a purchase is recorded (or the amount goes up from 0).
+const DAY = 86400000;
+// warning lead time can't swallow the whole life (a 7-day item warns 2 days before, not on the day it's bought)
+const defaultRemind = life => life >= 30 ? 7 : life >= 14 ? 3 : Math.max(1, Math.floor(life / 3));
+const remindFor = (life, rem) => Math.min(rem ?? defaultRemind(life), Math.floor(life / 2));
+function dueAt(i) { return i.lifeDays > 0 && i.boughtAt ? i.boughtAt + i.lifeDays * DAY : 0; }
+function lifeState(i, now = Date.now()) {
+  const due = dueAt(i); if (!due) return null;
+  if (now >= due) return 'over';
+  if (now >= due - remindFor(i.lifeDays, i.remindDays) * DAY) return 'soon';
+  return null;
+}
+// Items worth a popup: warning time reached, not snoozed, not already on the list, still have some
+function reminderItems(now = Date.now()) {
+  return items.filter(i => lifeState(i, now) && !(i.snoozeUntil > now) && !i.want && !(isOut(i)));
+}
+const fmtDay = ms => new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+function dueText(i, now = Date.now()) {
+  const d = Math.round((dueAt(i) - now) / DAY);
+  return d > 0 ? `น่าจะหมดใน ${d} วัน (${fmtDay(dueAt(i))})` : d === 0 ? 'น่าจะหมดวันนี้' : `เลยกำหนดมา ${-d} วัน`;
+}
+
+function openReminders(auto) {
+  const list = reminderItems();
+  if (!list.length) { if (!auto) toast('ไม่มีของใกล้หมดตอนนี้ ✅'); closeSheet(); render(); return; }
+  if (auto && $('backdrop').classList.contains('open')) return;   // don't cover something the user is doing
+  openSheet(`
+    <h3>⏰ ของใกล้หมด / ควรเช็ก</h3>
+    <div class="hint">ตามระยะเวลาที่ตั้งไว้ในแต่ละรายการ — เลือกว่าจะทำอะไร</div>
+    ${list.map(i => `<div class="remind ${lifeState(i) === 'over' ? 'over' : ''}">
+      <div class="name">${esc(i.name)}</div>
+      <div class="meta" style="white-space:normal">ซื้อเมื่อ ${fmtDay(i.boughtAt)} · ใช้ได้ ~${i.lifeDays} วัน · <b>${dueText(i)}</b>${isMisc(i) ? '' : ` · เหลือ ${i.amount} ${esc(i.unit)}`}</div>
+      <div class="remind-acts">
+        <button class="btn" style="background:#ea580c" onclick="remindAct(${i.id},'buy')">🛒 ต้องซื้อ</button>
+        ${isMisc(i) ? '' : `<button class="btn" style="background:#dc2626" onclick="remindAct(${i.id},'out')">หมดแล้ว</button>`}
+        <button class="btn ghost" onclick="remindAct(${i.id},'snooze')">ยังมี (+7 วัน)</button>
+      </div></div>`).join('')}
+    <button class="btn ghost" onclick="closeSheet()">ปิด (เตือนอีกครั้งตอนเปิดแอปครั้งหน้า)</button>`);
+  try { localStorage.setItem('remindShown', String(Date.now())); } catch (e) {}
+}
+
+function remindAct(id, what) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  if (what === 'buy') { it.want = true; if (syncing()) KSync.setFields(SYNC.hid, id, { want: true }); }
+  if (what === 'out') { it.amount = 0; it.want = true; if (syncing()) KSync.setFields(SYNC.hid, id, { amount: 0, want: true }); }
+  if (what === 'snooze') { it.snoozeUntil = Date.now() + 7 * DAY; if (syncing()) KSync.setFields(SYNC.hid, id, { snoozeUntil: it.snoozeUntil }); }
+  save();
+  toast(what === 'snooze' ? `จะเตือน "${it.name}" อีกครั้งใน 7 วัน` : `เพิ่ม "${it.name}" ในรายการต้องซื้อ`);
+  openReminders(false);
+}
+
+// Pop up by itself when the app is opened (at most every 6 hours)
+function autoRemind() {
+  if (!reminderItems().length) return;
+  const last = +localStorage.getItem('remindShown') || 0;
+  if (Date.now() - last < 6 * 3600 * 1000) return;
+  openReminders(true);
 }
 
 // ----- Row actions ([B] swipe left) -----
@@ -463,8 +535,10 @@ function qtySet(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   const v = parseFloat($('q_set').value);
   if (isNaN(v) || v < 0) { toast('ใส่ตัวเลข 0 ขึ้นไป'); return; }
+  const refill = it.amount === 0 && v > 0 && it.lifeDays > 0;
   it.amount = +v.toFixed(2);
-  if (syncing()) KSync.setFields(SYNC.hid, id, { amount: it.amount });
+  if (refill) { it.boughtAt = Date.now(); it.snoozeUntil = 0; }
+  if (syncing()) KSync.setFields(SYNC.hid, id, refill ? { amount: it.amount, boughtAt: it.boughtAt, snoozeUntil: 0 } : { amount: it.amount });
   save(); render(); closeSheet();
 }
 
@@ -481,8 +555,10 @@ function step(id, d) {
   const next = Math.max(0, +(it.amount + d).toFixed(2));
   const delta = +(next - it.amount).toFixed(2);
   if (!delta) return;
+  const refill = it.amount === 0 && next > 0 && it.lifeDays > 0;
   it.amount = next;
-  if (syncing()) KSync.changeAmount(SYNC.hid, id, delta);
+  if (refill) { it.boughtAt = Date.now(); it.snoozeUntil = 0; }
+  if (syncing()) KSync.changeAmount(SYNC.hid, id, delta, refill ? { boughtAt: it.boughtAt, snoozeUntil: 0 } : {});
   save(); render();
 }
 
@@ -507,11 +583,41 @@ function openItemSheet(id, preset) {
       <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
     </div>
     <label class="field"><span>ร้านค้า</span><select id="f_store">${opts(stores, it.store)}</select></label>
+    <div class="field life"><span>⏰ เตือนก่อนหมด</span>
+      <div class="chips" style="margin:0 0 8px">${[[0, 'ไม่เตือน'], [7, '1 สัปดาห์'], [14, '2 สัปดาห์'], [30, '1 เดือน'], [60, '2 เดือน'], [90, '3 เดือน']]
+        .map(([d, l]) => `<button type="button" class="chip ${(+it.lifeDays || 0) === d ? 'on' : ''}" onclick="pickLife(${d})">${l}</button>`).join('')}</div>
+      <div class="grid2">
+        <label class="field" style="margin:0"><span>ใช้ได้ประมาณ (วัน หลังซื้อ)</span><input id="f_life" type="number" inputmode="numeric" min="0" value="${+it.lifeDays || ''}" placeholder="ไม่เตือน" oninput="lifeHint()"></label>
+        <label class="field" style="margin:0"><span>เตือนก่อน (วัน)</span><input id="f_remind" type="number" inputmode="numeric" min="0" value="${it.remindDays ?? (it.lifeDays ? defaultRemind(it.lifeDays) : 7)}" oninput="lifeHint()"></label>
+      </div>
+      <label class="field" style="margin:10px 0 0"><span>ซื้อล่าสุดเมื่อ</span><input id="f_bought" type="date" value="${dateInput(it.boughtAt || Date.now())}" onchange="lifeHint()"></label>
+      <div id="lifeHint" class="hint" style="margin:8px 0 0"></div>
+    </div>
     <div class="field"><span>Barcode / QR</span>
       <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="ไม่บังคับ" inputmode="numeric" autocomplete="off">
         <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="สแกน">📷</button></div></div>
     <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 บันทึก' : '➕ เพิ่มรายการ'}</button>
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
+  lifeHint();
+}
+
+const dateInput = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function pickLife(d) {
+  $('f_life').value = d || '';
+  if (d) $('f_remind').value = defaultRemind(d);
+  document.querySelectorAll('.life .chips .chip').forEach(c => c.classList.toggle('on', c.getAttribute('onclick') === `pickLife(${d})`));
+  lifeHint();
+}
+function formBoughtAt() {
+  const v = $('f_bought').value;
+  return v ? (v === todayStr() ? Date.now() : new Date(v + 'T12:00:00').getTime()) : Date.now();
+}
+function lifeHint() {
+  const life = parseInt($('f_life').value) || 0, rem = remindFor(life, Math.max(0, parseInt($('f_remind').value) || 0));
+  document.querySelectorAll('.life .chips .chip').forEach(c => c.classList.toggle('on', c.getAttribute('onclick') === `pickLife(${life})`));
+  if (!life) { $('lifeHint').textContent = 'ไม่ได้ตั้งเตือน'; return; }
+  const due = formBoughtAt() + life * DAY;
+  $('lifeHint').innerHTML = `จะเตือนวันที่ <b>${fmtDay(due - rem * DAY)}</b> · น่าจะหมดประมาณ <b>${fmtDay(due)}</b>`;
 }
 
 function pickKind(k) {
@@ -522,7 +628,11 @@ function pickKind(k) {
 
 function readItemForm() {
   const min = parseFloat($('f_min').value);
+  const life = Math.max(0, parseInt($('f_life').value) || 0);
   return {
+    lifeDays: life,
+    remindDays: Math.max(0, parseInt($('f_remind').value) || 0),
+    boughtAt: formBoughtAt(),
     kind: $('f_kind').dataset.kind,
     name: $('f_name').value.trim(),
     amount: Math.max(0, parseFloat($('f_amount').value) || 0),
@@ -541,7 +651,9 @@ function saveItem(id) {
   const dup = data.barcode && items.find(x => x.barcode === data.barcode && x.id !== id);
   if (dup) { toast(`บาร์โค้ดนี้ผูกกับ "${dup.name}" อยู่แล้ว`); return; }
   let it;
-  if (id) it = Object.assign(items.find(x => x.id === id), data);
+  const old = id && items.find(x => x.id === id);
+  if (old && dateInput(old.boughtAt || 0) !== dateInput(data.boughtAt)) data.snoozeUntil = 0;
+  if (id) it = Object.assign(old, data);
   else items.push(it = { id: Date.now(), ...data });
   if (syncing()) KSync.putItem(SYNC.hid, it);
   save(); closeSheet(); render();
@@ -566,18 +678,24 @@ function shoppingText() {
   return t;
 }
 
+function remindBanner() {
+  const n = reminderItems().length;
+  return n ? `<button class="remind-banner" onclick="openReminders(false)">⏰ ${n} รายการใกล้หมด / ควรเช็ก <span>ดู ›</span></button>` : '';
+}
+
 function viewShopping() {
   const low = lowItems();
-  if (!low.length) return `<div class="empty big"><span>✅</span><br>ของครบทุกอย่าง!</div>
+  if (!low.length) return `${remindBanner()}<div class="empty big"><span>✅</span><br>ของครบทุกอย่าง!</div>
     <div class="hint" style="text-align:center">ของที่หมดหรือเหลือน้อยกว่าขั้นต่ำจะมาอยู่ที่นี่เอง<br>หรือไปที่ 📦 คลังของ แล้วปัดรายการไปทางซ้าย › ต้องซื้อ</div>
     <button class="btn blue" onclick="setTab('inventory')">📦 ไปที่คลังของ</button>
     <button class="btn green" onclick="openRecordSheet()">🧾 บันทึกการช้อปอื่นๆ</button>`;
   const total = low.reduce((s, i) => s + need(i) * i.price, 0);
   const done = low.filter(i => picked[i.id]).length;
+  const rem = reminderItems().length;
   const byStore = {};
   low.forEach(i => (byStore[i.store] = byStore[i.store] || []).push(i));
   let n = 0;
-  return `
+  return `${remindBanner()}
     <div class="stats">
       <div class="stat o"><small>ยอดประมาณการ</small><b>${money(total)}</b></div>
       <div class="stat g"><small>หยิบแล้ว</small><b>${done} / ${low.length}</b></div>
@@ -654,16 +772,19 @@ function recTotal() {
 function saveRecord() {
   const bought = [], boughtIds = new Set();
   let total = 0;
+  const rd = $('r_date').value;
+  const boughtAt = !rd || rd === todayStr() ? Date.now() : new Date(rd + 'T12:00:00').getTime();
   recChecked().forEach(i => {
     const qty = parseFloat($('rq_' + i.id).value) || 0;
     if (qty <= 0) return;
     const price = toBase($('rp_' + i.id).value);
     i.price = price;
-    i.want = false;
-    if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, { price, picked: false, want: false }); }
+    i.want = false; i.boughtAt = boughtAt; i.snoozeUntil = 0;
+    const upd = { price, picked: false, want: false, boughtAt, snoozeUntil: 0 };
+    if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, upd); }
     else {
       i.amount = +(i.amount + qty).toFixed(2);
-      if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, { price, picked: false, want: false });
+      if (syncing()) KSync.changeAmount(SYNC.hid, i.id, qty, upd);
     }
     boughtIds.add(String(i.id));
     bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store, kind: isMisc(i) ? 'misc' : 'stock' });
@@ -1209,6 +1330,7 @@ function attach(hid) {
         .sort((a, b) => a.id - b.id);
       picked = {}; items.forEach(i => { if (i.picked) picked[i.id] = true; });
       save(); softRender();
+      if (!SYNC.remindChecked) { SYNC.remindChecked = true; setTimeout(autoRemind, 600); }
     },
     onHistory: list => { shopHistory = list.sort((a, b) => a.id - b.id); save(); softRender(); },
     onStatus: st => setSyncStatus(st.fromCache ? 'offline' : st.pending ? 'pending' : 'ok'),
@@ -1403,6 +1525,7 @@ function closeSheet() {
 
 // ---------- Start ----------
 render();
+setTimeout(autoRemind, 900);
 $('ver').textContent = 'v' + APP_VERSION;
 if (FIREBASE_CONFIG && (syncState || pendingJoin)) { SYNC.authHooked = true; startSync(); }
 if (FIREBASE_CONFIG && pendingJoin) setTimeout(() => {
@@ -1459,6 +1582,7 @@ if (ONLINE_HOST) {
   // iPhone home-screen apps resume without reloading, so check again whenever the app comes back to the front
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
 }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(autoRemind, 600); });
 </script>
 </body>
 </html>
