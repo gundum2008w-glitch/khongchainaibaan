@@ -892,12 +892,31 @@ ${nut ? '- โรงเรียนห้ามถั่ว: ห้ามมี�
 ทุกเมนูต้องปลอดภัยสำหรับลูกทุกคนข้างบน ห้ามมีสารที่แพ้และของที่ไม่กิน รวมถึงในซอสและเครื่องปรุง
 ยึดหลัก Canada's Food Guide: พยายามให้มีผัก-ผลไม้ ธัญพืชไม่ขัดสี และโปรตีน
 ${stock.length ? `ของที่มีในบ้าน (ใช้ก่อนถ้าเหมาะ): ${stock.join(', ')}\n` : ''}${recent.length ? `เมนูที่กินไปแล้ว/วางแผนแล้วในช่วงนี้ (อย่าซ้ำ): ${recent.join(', ')}\n` : ''}${note ? `คำขอเพิ่มเติมจากพ่อแม่: ${note}\n` : ''}
-ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่น แต่ละ object มี key:
+ตอบเป็น JSON object {"menus": [...]} เท่านั้น ห้ามมีข้อความอื่น แต่ละเมนูมี key:
 "name" (ชื่อเมนูภาษาไทย สั้น), "groups" (array จาก "v"=ผัก-ผลไม้, "g"=ธัญพืช/แป้ง, "p"=โปรตีนรวมนม),
 "allergens" (array ของรหัส ใส่ทุกตัวที่มีจริง รวมในซอส: "pn" ถั่วลิสง, "tn" ถั่วเปลือกแข็ง, "mk" นม, "eg" ไข่, "wh" ข้าวสาลี/กลูเตน (รวมซีอิ๊ว), "so" ถั่วเหลือง, "fi" ปลา (รวมน้ำปลา), "sh" กุ้ง/ปู/หอย (รวมซอสหอยนางรม กะปิ), "se" งา, "mu" มัสตาร์ด),
 "ing" (array ชื่อวัตถุดิบภาษาไทยสั้นๆ เช่น "ไข่", "ข้าว", "แครอท"), "mins" (นาทีที่ใช้ทำตอนเช้า), "thermos" (true ถ้าต้องใส่กระติกร้อน),
 "night_before" (true ถ้าต้องเตรียมคืนก่อน), "steps" (array 2-4 ขั้นตอนสั้นๆ ภาษาไทย), "tip" (ภาษาไทย 1 ประโยค)`;
 }
+// Shape of the AI answer (sent as output_config.format)
+const KF_AI_SCHEMA = (() => {
+  const str = { type: 'string' }, arr = items => ({ type: 'array', items });
+  return {
+    type: 'object', additionalProperties: false, required: ['menus'],
+    properties: { menus: arr({
+      type: 'object', additionalProperties: false,
+      required: ['name', 'groups', 'allergens', 'ing', 'mins', 'thermos', 'night_before', 'steps', 'tip'],
+      properties: {
+        name: str,
+        groups: arr({ type: 'string', enum: ['v', 'g', 'p'] }),
+        allergens: arr({ type: 'string', enum: ['pn', 'tn', 'mk', 'eg', 'wh', 'so', 'fi', 'sh', 'se', 'mu'] }),
+        ing: arr(str), mins: { type: 'integer' }, thermos: { type: 'boolean' }, night_before: { type: 'boolean' },
+        steps: { type: 'array', items: str, description: 'cooking steps' }, tip: str
+      }
+    }) }
+  };
+})();
+
 async function kfAiAsk() {
   const a = KF.ai;
   a.note = $('kf_note').value.trim(); a.useStock = $('kf_stock').checked;
@@ -909,14 +928,26 @@ async function kfAiAsk() {
         'content-type': 'application/json', 'x-api-key': localStorage.getItem('kfAiKey'),
         'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'
       },
-      body: JSON.stringify({ model: localStorage.getItem('kfAiModel') || 'claude-haiku-5-5', max_tokens: 3000, messages: [{ role: 'user', content: kfAiPrompt(a.type, a.note, a.useStock) }] })
+      // Claude 5.5 models think before answering and that thinking counts toward max_tokens, so leave plenty of room;
+      // output_config.format makes the answer always valid JSON in the shape below.
+      body: JSON.stringify({
+        model: localStorage.getItem('kfAiModel') || 'claude-haiku-5-5', max_tokens: 16000,
+        messages: [{ role: 'user', content: kfAiPrompt(a.type, a.note, a.useStock) }],
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: KF_AI_SCHEMA } }
+      })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(res.status === 401 ? 'API key ไม่ถูกต้อง (แก้ได้ที่ 👧 ลูก › AI)' : res.status === 429 ? 'เรียกถี่เกินไปหรือเครดิตหมด ลองใหม่ภายหลัง' : (data.error && data.error.message) || ('HTTP ' + res.status));
-    const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    const json = text.match(/\[[\s\S]*\]/);
-    if (!json) throw new Error('AI ตอบกลับในรูปแบบที่อ่านไม่ได้ ลองอีกครั้ง');
-    a.list = JSON.parse(json[0]).filter(x => x && x.name).slice(0, 6).map((x, n) => {
+    if (data.stop_reason === 'refusal') throw new Error('AI ไม่ตอบคำขอนี้ ลองเปลี่ยนข้อความในช่อง "ขออะไรเพิ่มไหม"');
+    if (data.stop_reason === 'max_tokens') throw new Error('AI ตอบยาวเกินกำหนด ลองอีกครั้ง หรือขอให้สั้นลงในช่อง "ขออะไรเพิ่มไหม"');
+    const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
+    let menus = null;
+    try { const j = JSON.parse(text); menus = Array.isArray(j) ? j : j.menus; } catch (e) {
+      const m = text.match(/\[[\s\S]*\]/);   // older replies: a bare array somewhere in the text
+      if (m) try { menus = JSON.parse(m[0]); } catch (e2) {}
+    }
+    if (!Array.isArray(menus)) throw new Error('AI ตอบกลับในรูปแบบที่อ่านไม่ได้ ลองอีกครั้ง' + (text ? '' : ' (ไม่มีข้อความตอบกลับ)'));
+    a.list = menus.filter(x => x && x.name).slice(0, 6).map((x, n) => {
       const ing = (Array.isArray(x.ing) ? x.ing : []).map(String).map(s => s.trim()).filter(Boolean);
       const codes = (Array.isArray(x.allergens) ? x.allergens : []).filter(c => KF_ALLERGENS[c]);
       const detected = kfDetect(x.name + ' | ' + ing.join(' | '));
