@@ -111,6 +111,16 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .remind-banner{display:flex;justify-content:space-between;align-items:center;width:100%;border:1px solid rgba(250,204,21,.5);background:rgba(250,204,21,.12);
   color:#fde68a;border-radius:12px;padding:11px 14px;font-size:15px;font-weight:600;margin-bottom:12px}
 .remind-banner span{color:var(--text)}
+.thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--bg);border:1px solid var(--line)}
+.thumb.empty{opacity:.35}
+.row.shop .thumb{width:42px;height:42px}
+.photobox{height:170px;border-radius:14px;background:var(--bg);border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:14px}
+.photobox img{width:100%;height:100%;object-fit:contain;background:#fff}
+.pview{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.pview[hidden]{display:none}
+.pview-x{width:48px;height:48px;border-radius:50%;border:none;background:#e5322d;color:#fff;font-size:24px;font-weight:700}
+.pview img{max-width:100%;max-height:80vh;border-radius:12px;background:#fff}
+.pview div{color:#fff;margin-top:12px;font-size:16px;text-align:center}
 .qtysheet{display:flex;align-items:center;justify-content:space-between;background:var(--card2);border-radius:16px;padding:10px;margin:6px 0 14px}
 .qtysheet button{width:72px;height:72px;border:none;border-radius:14px;background:var(--bg);color:var(--text);font-size:34px}
 .qtysheet div{text-align:center}.qtysheet b{display:block;font-size:44px;line-height:1.1}.qtysheet small{color:var(--muted)}
@@ -260,11 +270,12 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
   <div class="sheet"><div class="sheet-top"><div class="grab"></div><button class="sheet-x" onclick="closeSheet()" aria-label="ปิด">✕</button></div><div id="sheetBody"></div></div>
 </div>
 <div id="toast" class="toast"></div>
+<div id="pview" class="pview" hidden onclick="closePhoto()"><img id="pview_img" alt=""><div id="pview_cap"></div><button class="pview-x" style="position:fixed;top:calc(14px + var(--st));right:14px" aria-label="ปิดรูป">✕</button></div>
 
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.7.2';
+const APP_VERSION = '2.8.0';
 const APP_DATE = '14 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -335,6 +346,7 @@ function render() {
   $('fab').style.display = tab === 'inventory' ? 'flex' : 'none';
   const n = lowItems().length, badge = $('badge');
   badge.hidden = n === 0; badge.textContent = n;
+  fillPhotos();
 }
 
 // ---------- Inventory ----------
@@ -352,7 +364,7 @@ function viewInventory() {
       <div class="stat o"><small>ต้องซื้อเพิ่ม (${low.length})</small><b>${money(needTotal)}</b></div>
     </div>
     <div class="toolbar">
-      <input class="search" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML()">
+      <input class="search" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML();fillPhotos()">
       <button class="scan-btn" onclick="openScanner('add')">📷 สแกน</button>
     </div>
     <div class="seg">
@@ -386,6 +398,7 @@ function invListHTML() {
         <button class="act cancel" onclick="closeSwipe()">ยกเลิก</button>
       </div>
       <div class="row front ${low ? 'low' : i.want ? 'want' : ''}">
+        ${thumbHTML(i)}
         <div class="row-main" onclick="openItemSheet(${i.id})">
           <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${tag}</div>
           <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · ขั้นต่ำ ${i.minAmount}`}${i.barcode ? ' · 🏷️' : ''}</div>
@@ -575,6 +588,7 @@ function step(id, d) {
 
 // preset = values to show instead of the saved ones (used after scanning)
 function openItemSheet(id, preset) {
+  if (!preset) { photoDraft = undefined; photoDraftUrl = ''; }
   const base = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0], barcode: '', kind: tab === 'inventory' ? invKind : 'stock' };
   const it = { ...base, ...(preset || {}) };
   openSheet(`
@@ -582,6 +596,14 @@ function openItemSheet(id, preset) {
     ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 สแกน Barcode / QR เพื่อกรอกอัตโนมัติ</button>`}
     <label class="field"><span>ชื่อรายการ <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
     <label class="field"><span>ชื่อเรียก (ไม่บังคับ) <small style="color:var(--muted)">ใช้จับคู่กับวัตถุดิบในเมนูอาหาร</small></span><input id="f_tags" value="${esc((it.tags || []).join(', '))}" placeholder="เช่น ไข่ หรือ ไข่, ไข่ไก่" autocomplete="off"></label>
+    <div class="field"><span>📷 รูปสินค้า <small style="color:var(--muted)">กันซื้อผิด${SYNC.hid ? ' · คนในบ้านเห็นด้วย' : ''}</small></span>
+      <div class="photobox" onclick="if($('f_photo').src&&!$('f_photo').hidden)viewPhotoSrc($('f_photo').src,$('f_name').value)"><img id="f_photo" alt="" hidden><div id="f_nophoto">ยังไม่มีรูป</div></div>
+      <div class="actions" style="margin-top:8px">
+        <label class="btn purple" style="margin:0">📷 ถ่าย / เลือกรูป<input type="file" accept="image/*" hidden onchange="pickPhoto(this)"></label>
+        <button type="button" class="btn ghost" id="f_photo_del" onclick="removePhoto()">🗑️ ลบรูป</button>
+      </div>
+      <div id="f_photo_msg" class="hint" style="margin:6px 0 0"></div>
+    </div>
     <div class="field"><span>หมวด</span>
       <div class="seg" style="margin:0" id="f_kind" data-kind="${isMisc(it) ? 'misc' : 'stock'}">
         <button type="button" class="${isMisc(it) ? '' : 'on'}" onclick="pickKind('stock')">📦 สต็อก</button>
@@ -611,6 +633,7 @@ function openItemSheet(id, preset) {
     <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 บันทึก' : '➕ เพิ่มรายการ'}</button>
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
   lifeHint();
+  showFormPhoto(id);
 }
 
 const dateInput = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -668,6 +691,7 @@ function saveItem(id) {
   if (old && dateInput(old.boughtAt || 0) !== dateInput(data.boughtAt)) data.snoozeUntil = 0;
   if (id) it = Object.assign(old, data);
   else items.push(it = { id: Date.now(), ...data });
+  applyPhotoDraft(it);
   if (syncing()) KSync.putItem(SYNC.hid, it);
   save(); closeSheet(); render();
   toast(id ? 'บันทึกแล้ว' : `เพิ่ม "${name}" แล้ว`);
@@ -678,6 +702,7 @@ function deleteItem(id) {
   if (!confirm(`ลบ "${it.name}" ?`)) return;
   items = items.filter(x => x.id !== id); delete picked[id];
   if (syncing()) KSync.deleteItem(SYNC.hid, id);
+  if (it.photoV) { pdel(id); delete photoMem[id]; if (syncing()) KSync.deletePhoto(SYNC.hid, id); }
   save(); closeSheet(); render();
 }
 
@@ -719,6 +744,7 @@ function viewShopping() {
       <div class="store-h">🏪 ${esc(store)}</div>
       ${list.map(i => `<div class="row shop ${picked[i.id] ? 'done' : ''}" onclick="togglePick(${i.id})">
         <span class="check">${picked[i.id] ? '✓' : ''}</span>
+        ${thumbHTML(i)}
         <div class="row-main"><div class="name"><span class="idx">${++n}.</span>${esc(i.name)}</div>
           <div class="meta">ซื้อ ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
         <div class="price">${money(need(i) * i.price)}</div>
@@ -961,7 +987,13 @@ function removeFrom(which, k) {
 }
 
 async function exportData() {
-  const json = JSON.stringify({ version: 2, items, stores, units, shoppingHistory: shopHistory, currency, kidFood: KF.docs }, null, 2);
+  let photos;
+  const withPhoto = items.filter(i => i.photoV);
+  if (withPhoto.length && confirm(`รวมรูปสินค้า ${withPhoto.length} รูปในไฟล์สำรองด้วยไหม?\n(ไฟล์จะใหญ่ขึ้น ~${Math.ceil(withPhoto.length * 60 / 1024 * 10) / 10} MB)`)) {
+    photos = {};
+    for (const i of withPhoto) { const rec = await photoRecord(i); if (rec) photos[i.id] = rec.data; }
+  }
+  const json = JSON.stringify({ version: 2, items, stores, units, shoppingHistory: shopHistory, currency, kidFood: KF.docs, ...(photos ? { photos } : {}) }, null, 2);
   const name = `khongchai-backup-${todayStr()}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -995,6 +1027,12 @@ function importData(ev) {
         }
       }
       items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
+      if (d.photos && typeof d.photos === 'object') Object.entries(d.photos).forEach(([pid, data]) => {
+        const it = items.find(i => String(i.id) === String(pid)); if (!it || typeof data !== 'string') return;
+        it.photoV = it.photoV || Date.now();
+        pput(it.id, { v: it.photoV, data }); photoMem[it.id] = { v: it.photoV, url: data };
+        if (syncing()) KSync.putPhoto(SYNC.hid, it.id, data, it.photoV);
+      });
       picked = {};
       if (syncing()) KSync.replaceAll(SYNC.hid, { items, history: shopHistory, stores, units }, before)
         .catch(() => toast('ส่งข้อมูลขึ้นคลาวด์ไม่สำเร็จ'));
@@ -1242,6 +1280,7 @@ function quickAdd(id) {
 }
 
 function addFromCode(code) {
+  photoDraft = undefined; photoDraftUrl = '';
   const name = guessName(code);
   openItemSheet(0, { barcode: code, name });
   if (!name) lookupName(code);
@@ -1260,11 +1299,15 @@ async function lookupName(code) {
   if (msg) msg.textContent = '· กำลังค้นหาชื่อสินค้า...';
   try {
     const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_th,product_name_en,brands,quantity`, { signal: ctl.signal });
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_th,product_name_en,brands,quantity,image_front_small_url,image_front_url`, { signal: ctl.signal });
     const d = await r.json();
     const p = d && d.product;
     const nm = p && (p.product_name_th || p.product_name || p.product_name_en);
     const input = $('f_name');
+    const pic = p && (p.image_front_url || p.image_front_small_url);
+    if (pic && photoDraft === undefined && $('f_photo') && $('f_photo').hidden && /^https:\/\//.test(pic)) {
+      photoDraftUrl = pic; setFormPhoto(pic, 'รูปจากฐานข้อมูลสินค้า (ต้องมีเน็ตตอนดู) — ถ่ายรูปเองแทนได้');
+    }
     if (nm && input && !input.value.trim() && $('f_code') && $('f_code').value === code) {
       const brand = p.brands ? p.brands.split(',')[0].trim() : '';
       input.value = [nm, brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? brand : '', p.quantity || ''].filter(Boolean).join(' ').slice(0, 80);
@@ -1283,6 +1326,120 @@ function scanIntoForm(id) {
 async function backToForm() {
   await stopScanner();
   openItemSheet(formDraft.id, formDraft);
+}
+
+// ---------- 📷 Product photos ----------
+// Each photo is a small JPEG (≤640px) kept in IndexedDB on the phone (key = item id).
+// Items carry photoV (when the photo last changed); in Sync mode the photo itself lives in households/{hid}/photos/{id}
+// and every phone downloads it once. imgUrl = picture from Open Food Facts (shown straight from the web).
+const PHOTO_MAX = 640;
+const photoMem = {};            // id -> { v, url } already loaded this session
+let photoDraft;                 // in the open form: undefined = unchanged, null = removed, 'data:…' = new photo
+let photoDraftUrl = '';         // in the open form: picture suggested by Open Food Facts
+
+const pdb = (() => { let p; return () => p || (p = new Promise((ok, no) => {
+  const r = indexedDB.open('khongchai-photos', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('p');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+})); })();
+async function pstore(mode, fn) { try { const db = await pdb(); return await new Promise(ok => { const st = db.transaction('p', mode).objectStore('p'); const r = fn(st); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => ok(null); }); } catch (e) { return null; } }
+const pget = id => pstore('readonly', st => st.get(String(id)));
+const pput = (id, rec) => pstore('readwrite', st => st.put(rec, String(id)));
+const pdel = id => pstore('readwrite', st => st.delete(String(id)));
+
+// The current photo of an item: memory → this phone → the household (Sync) — or null
+const photoBusy = {};          // one download per item at a time
+function photoRecord(i) {
+  if (!i.photoV) return Promise.resolve(null);
+  const m = photoMem[i.id]; if (m && m.v === i.photoV) return Promise.resolve({ v: m.v, data: m.url });
+  const k = i.id + ':' + i.photoV;
+  return photoBusy[k] || (photoBusy[k] = loadPhoto(i).finally(() => delete photoBusy[k]));
+}
+async function loadPhoto(i) {
+  let rec = await pget(i.id);
+  if ((!rec || rec.v !== i.photoV) && syncing()) {
+    try { const r = await KSync.getPhoto(SYNC.hid, i.id); if (r && r.data) { rec = { v: r.v || i.photoV, data: r.data }; pput(i.id, rec); } } catch (e) {}
+  }
+  if (rec) photoMem[i.id] = { v: rec.v, url: rec.data };
+  return rec;
+}
+const thumbHTML = i => (i.photoV || i.imgUrl)
+  ? `<img class="thumb" data-photo="${i.id}" alt="" onclick="event.stopPropagation();viewPhoto(${i.id})">` : '';
+// Put pictures into the thumbnails currently on screen
+async function fillPhotos() {
+  for (const el of document.querySelectorAll('img.thumb[data-photo]')) {
+    const i = items.find(x => String(x.id) === el.dataset.photo); if (!i) continue;
+    const rec = await photoRecord(i);
+    const src = rec ? rec.data : i.imgUrl || '';
+    if (src && el.getAttribute('src') !== src) el.src = src;
+    if (!src) el.classList.add('empty');
+  }
+}
+async function viewPhoto(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  const rec = await photoRecord(i);
+  const src = rec ? rec.data : i.imgUrl;
+  if (src) viewPhotoSrc(src, i.name); else toast('ยังโหลดรูปไม่ได้ (ต้องต่อเน็ตครั้งแรก)');
+}
+function viewPhotoSrc(src, cap) { $('pview_img').src = src; $('pview_cap').textContent = cap || ''; $('pview').hidden = false; }
+function closePhoto() { $('pview').hidden = true; $('pview_img').removeAttribute('src'); }
+
+// ----- in the item form -----
+function setFormPhoto(src, msg) {
+  if (!$('f_photo')) return;
+  $('f_photo').hidden = !src; $('f_nophoto').hidden = !!src;
+  if (src) $('f_photo').src = src; else $('f_photo').removeAttribute('src');
+  $('f_photo_del').hidden = !src;
+  $('f_photo_msg').textContent = msg || '';
+}
+async function showFormPhoto(id) {
+  if (photoDraft) return setFormPhoto(photoDraft, 'รูปใหม่ — จะบันทึกเมื่อกด 💾');
+  if (photoDraft === null) return setFormPhoto('', 'จะลบรูปเมื่อกด 💾');
+  if (photoDraftUrl) return setFormPhoto(photoDraftUrl, 'รูปจากฐานข้อมูลสินค้า (ต้องมีเน็ตตอนดู) — ถ่ายรูปเองแทนได้');
+  const i = id && items.find(x => x.id === id);
+  setFormPhoto('', '');
+  if (!i) return;
+  const rec = await photoRecord(i);
+  if ($('f_photo') && photoDraft === undefined) setFormPhoto(rec ? rec.data : i.imgUrl || '', rec || !i.imgUrl ? '' : 'รูปจากฐานข้อมูลสินค้า');
+}
+async function pickPhoto(input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  $('f_photo_msg').textContent = 'กำลังย่อรูป...';
+  try { photoDraft = await shrinkPhoto(f); setFormPhoto(photoDraft, `รูปใหม่ (${Math.round(photoDraft.length * 0.75 / 1024)} KB) — จะบันทึกเมื่อกด 💾`); }
+  catch (e) { $('f_photo_msg').textContent = 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น'; }
+}
+function removePhoto() { photoDraft = null; photoDraftUrl = ''; setFormPhoto('', 'จะลบรูปเมื่อกด 💾'); }
+// Long side ≤ 640px, JPEG; lower the quality until it is small enough to sync comfortably
+function shrinkPhoto(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let q = 0.75, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 160000 && q > 0.35) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('image')); };
+    img.src = url;
+  });
+}
+// On 💾: store / share / remove the photo chosen in the form
+function applyPhotoDraft(it) {
+  if (photoDraft) {
+    it.photoV = Date.now(); it.imgUrl = '';
+    photoMem[it.id] = { v: it.photoV, url: photoDraft };
+    pput(it.id, { v: it.photoV, data: photoDraft });
+    if (syncing()) KSync.putPhoto(SYNC.hid, it.id, photoDraft, it.photoV);
+  } else if (photoDraft === null) {
+    if (it.photoV) { pdel(it.id); delete photoMem[it.id]; if (syncing()) KSync.deletePhoto(SYNC.hid, it.id); }
+    it.photoV = 0; it.imgUrl = '';
+  } else if (photoDraftUrl && !it.photoV) it.imgUrl = photoDraftUrl;
+  photoDraft = undefined; photoDraftUrl = '';
 }
 
 // ---------- Sync with family (optional) ----------
@@ -1374,7 +1531,7 @@ function softRender() {
   const a = document.activeElement;
   if (a && $('view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) {
     if (!renderQueued) { renderQueued = true; a.addEventListener('blur', () => { renderQueued = false; render(); }, { once: true }); }
-    if (a.classList.contains('search') && $('invList')) $('invList').innerHTML = invListHTML();
+    if (a.classList.contains('search') && $('invList')) { $('invList').innerHTML = invListHTML(); fillPhotos(); }
     return;
   }
   render();
@@ -1452,6 +1609,9 @@ async function createHouse() {
     const hid = await KSync.createHousehold({ name, items: items.map(({ picked: _, ...i }) => i), history: shopHistory, stores, units });
     syncState = { hid }; saveSyncState();
     await kfUploadAll(hid);
+    const pics = [];
+    for (const i of items.filter(i => i.photoV)) { const rec = await pget(i.id); if (rec) pics.push([i.id, rec.data, i.photoV]); }
+    if (pics.length) await KSync.putPhotosMany(hid, pics).catch(() => toast('อัปโหลดรูปบางรูปไม่สำเร็จ'));
     attach(hid); closeSheet(); setTab('settings');
     toast('สร้างบ้านแล้ว ☁️ ชวนคนในบ้านด้วยรหัสเชิญได้เลย');
   } catch (e) { $('h_msg').textContent = 'สร้างไม่สำเร็จ: ' + (e.code || e.message); }
