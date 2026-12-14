@@ -35,7 +35,7 @@ const KF_ALIAS = {
   'ไข่': ['ไข่ไก่', 'egg', 'eggs'], 'นม': ['นมสด', 'นมจืด', 'milk'], 'ข้าว': ['ข้าวสาร', 'ข้าวหอมมะลิ', 'ข้าวกล้อง', 'rice', 'ข้าวสวย'],
   'ขนมปัง': ['ขนมปังโฮลวีท', 'ขนมปังแผ่น', 'bread'], 'กล้วย': ['banana', 'bananas'], 'ไก่': ['อกไก่', 'น่องไก่', 'สะโพกไก่', 'chicken'],
   'ไก่สับ': ['ไก่บด', 'ground chicken'], 'ไก่บด': ['ไก่สับ', 'ground chicken'], 'หมูสับ': ['หมูบด', 'ground pork'], 'หมู': ['เนื้อหมู', 'หมูสันใน', 'pork'],
-  'เนื้อบด': ['ground beef', 'เนื้อวัวบด'], 'ชีส': ['cheese', 'เชดดาร์', 'มอซซาเรลลา'], 'โยเกิร์ต': ['yogurt', 'yoghurt'],
+  'เนื้อบด': ['ground beef', 'เนื้อวัวบด'], 'ชีส': ['cheese', 'cheddar', 'mozzarella', 'เชดดาร์', 'มอซซาเรลลา'], 'โยเกิร์ต': ['yogurt', 'yoghurt'],
   'แครอท': ['carrot', 'carrots'], 'แตงกวา': ['cucumber'], 'แอปเปิ้ล': ['apple', 'apples'], 'ส้ม': ['ส้มแมนดาริน', 'mandarin', 'orange', 'clementine'],
   'องุ่น': ['grapes'], 'สตรอว์เบอร์รี': ['สตรอเบอร์รี่', 'strawberry', 'strawberries'], 'บลูเบอร์รี่': ['blueberry', 'blueberries'],
   'บร็อคโคลี': ['บรอกโคลี', 'broccoli'], 'ข้าวโพด': ['corn', 'ข้าวโพดหวาน'], 'พริกหวาน': ['bell pepper', 'peppers'],
@@ -268,16 +268,36 @@ function kfSafe(k, m, type, date) {
 
 // ---------- Inventory link ----------
 const kfNorm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+// Words that turn a food into a different product ("Orange juice" is not an orange, "Tomato sauce" is not a tomato)
+const KF_NOT_RAW = ['juice', 'sauce', 'drink', 'bar', 'bars', 'chips', 'candy', 'flavour', 'flavor', 'flavored', 'flavoured', 'jam', 'syrup', 'soda', 'powder', 'soup'];
+const kfWords = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9\u0E00-\u0E7F]+/).filter(Boolean);
+const kfSingular = w => w.length > 3 && w.endsWith('es') && !w.endsWith('ees') ? [w, w.slice(0, -2), w.slice(0, -1)] : w.length > 2 && w.endsWith('s') ? [w, w.slice(0, -1)] : [w];
+// How well an inventory item matches one name for an ingredient (0 = no match)
+function kfMatchScore(item, key) {
+  const nk = kfNorm(key), nm = kfNorm(item.name);
+  if (!nk) return 0;
+  if ((item.tags || []).some(t => kfNorm(t) === nk)) return 5;          // the "ชื่อเรียก" the family typed in
+  if (nm === nk) return 4;
+  if (/[a-z]/.test(nk)) {                                                  // English: whole words, plural-tolerant ("Extra Large Eggs" ⇢ egg)
+    const kw = kfWords(key), iw = kfWords(item.name);
+    if (iw.some(w => KF_NOT_RAW.includes(w)) && !kw.some(w => KF_NOT_RAW.includes(w))) return 0;
+    const iwS = iw.map(w => kfSingular(w).slice(-1)[0]), kwS = kw.map(w => kfSingular(w).slice(-1)[0]);
+    for (let i = 0; i + kwS.length <= iwS.length; i++) if (kwS.every((w, j) => iwS[i + j] === w)) return 3;
+    return 0;
+  }
+  // Thai: substring, but only when little else is in the name ("ขนมปัง" must not count as "นม")
+  if (nk.length >= 2 && nm.includes(nk) && nm.length - nk.length <= 4) return 2;
+  if (nm.length >= 3 && nk.includes(nm) && nk.length - nm.length <= 2) return 1;
+  return 0;
+}
 function kfFindItem(ing) {
-  const keys = [ing, ...(KF_ALIAS[ing] || [])].map(kfNorm);
+  const keys = [ing, ...(KF_ALIAS[ing] || [])];
   let best = null, score = 0;
-  items.forEach(i => {
-    const nm = kfNorm(i.name);
-    keys.forEach(k => {
-      const sc = nm === k ? 3 : (k.length >= 2 && nm.includes(k) && nm.length - k.length <= 4) ? 2 : (nm.length >= 3 && k.includes(nm) && k.length - nm.length <= 2) ? 1 : 0;
-      if (sc > score) { score = sc; best = i; }
-    });
-  });
+  items.forEach(i => keys.forEach(k => {
+    const sc = kfMatchScore(i, k);
+    // among equal matches prefer something still in stock
+    if (sc > score || (sc === score && sc > 0 && best && !(best.amount > 0) && i.amount > 0)) { score = sc; best = i; }
+  }));
   return best;
 }
 // 'have' | 'out' (in the inventory but finished / on the list) | 'none' (not in the inventory) | 'pantry'
@@ -785,7 +805,7 @@ function kfIngSheet(dates) {
         <div class="meta">${note}</div></span></span></label>`;
     }).join('')}
     ${need.length ? `<button class="btn green" onclick="kfSendShopping()">🛒 ส่งที่ติ๊กไปหน้า "ต้องซื้อ"</button>` : '<div class="empty" style="padding:14px">ของครบแล้ว ✅</div>'}
-    <div class="hint">ชื่อในคลังไม่ตรงกับวัตถุดิบ? แก้ชื่อวัตถุดิบในเมนู (📖 เมนู › คัดลอกไปแก้) ให้ตรงกับชื่อในคลังของ</div>`);
+    <div class="hint">ของมีแต่แอปหาไม่เจอ? ไปที่ 📦 คลังของ › แตะชื่อของชิ้นนั้น › ช่อง <b>ชื่อเรียก</b> ใส่ชื่อวัตถุดิบ เช่น "ไข่"</div>`);
 }
 function kfSendShopping() {
   const picks = [...document.querySelectorAll('#sheetBody input[data-ing]:checked')].map(c => c.dataset.ing);

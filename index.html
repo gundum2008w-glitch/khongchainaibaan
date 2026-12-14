@@ -264,7 +264,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.7.2';
 const APP_DATE = '14 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -581,6 +581,7 @@ function openItemSheet(id, preset) {
     <h3>${id ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
     ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 สแกน Barcode / QR เพื่อกรอกอัตโนมัติ</button>`}
     <label class="field"><span>ชื่อรายการ <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
+    <label class="field"><span>ชื่อเรียก (ไม่บังคับ) <small style="color:var(--muted)">ใช้จับคู่กับวัตถุดิบในเมนูอาหาร</small></span><input id="f_tags" value="${esc((it.tags || []).join(', '))}" placeholder="เช่น ไข่ หรือ ไข่, ไข่ไก่" autocomplete="off"></label>
     <div class="field"><span>หมวด</span>
       <div class="seg" style="margin:0" id="f_kind" data-kind="${isMisc(it) ? 'misc' : 'stock'}">
         <button type="button" class="${isMisc(it) ? '' : 'on'}" onclick="pickKind('stock')">📦 สต็อก</button>
@@ -651,7 +652,8 @@ function readItemForm() {
     price: toBase($('f_price').value),
     minAmount: isNaN(min) ? 1 : Math.max(0, min),
     store: $('f_store').value,
-    barcode: $('f_code').value.trim()
+    barcode: $('f_code').value.trim(),
+    tags: $('f_tags').value.split(/[,，、]/).map(t => t.trim()).filter(Boolean).slice(0, 8)
   };
 }
 
