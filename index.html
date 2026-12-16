@@ -275,7 +275,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
 const APP_DATE = '14 ธ.ค. 2026';
 
 // ---------- Data ----------
@@ -1031,7 +1031,7 @@ function importData(ev) {
         const it = items.find(i => String(i.id) === String(pid)); if (!it || typeof data !== 'string') return;
         it.photoV = it.photoV || Date.now();
         pput(it.id, { v: it.photoV, data }); photoMem[it.id] = { v: it.photoV, url: data };
-        if (syncing()) KSync.putPhoto(SYNC.hid, it.id, data, it.photoV);
+        if (syncing()) sendPhoto(it.id, data, it.photoV);
       });
       picked = {};
       if (syncing()) KSync.replaceAll(SYNC.hid, { items, history: shopHistory, stores, units }, before)
@@ -1358,7 +1358,8 @@ function photoRecord(i) {
 async function loadPhoto(i) {
   let rec = await pget(i.id);
   if ((!rec || rec.v !== i.photoV) && syncing()) {
-    try { const r = await KSync.getPhoto(SYNC.hid, i.id); if (r && r.data) { rec = { v: r.v || i.photoV, data: r.data }; pput(i.id, rec); } } catch (e) {}
+    try { const r = await KSync.getPhoto(SYNC.hid, i.id); if (r && r.data) { rec = { v: r.v || i.photoV, data: r.data }; pput(i.id, rec); } }
+    catch (e) { if (/permission/.test(e.code || '') && !loadPhoto.warned) { loadPhoto.warned = 1; toast('⚠️ อ่านรูปจากคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่'); } }
   }
   if (rec) photoMem[i.id] = { v: rec.v, url: rec.data };
   return rec;
@@ -1383,6 +1384,30 @@ async function viewPhoto(id) {
 }
 function viewPhotoSrc(src, cap) { $('pview_img').src = src; $('pview_cap').textContent = cap || ''; $('pview').hidden = false; }
 function closePhoto() { $('pview').hidden = true; $('pview_img').removeAttribute('src'); }
+
+// Upload one photo; tell the user if Firebase refuses it
+function sendPhoto(id, data, v) {
+  return KSync.putPhoto(SYNC.hid, id, data, v).then(() => true, e => {
+    const code = (e && (e.code || e.message)) || 'error';
+    toast(/permission/.test(code) ? '⚠️ ส่งรูปขึ้นคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่' : '⚠️ ส่งรูปไม่สำเร็จ: ' + code);
+    console.warn('photo upload failed', e); return false;
+  });
+}
+// Photos taken on this phone that never reached the cloud (refused / offline): upload them once per app start
+async function repairPhotos() {
+  if (!syncing() || repairPhotos.done === SYNC.hid) return;
+  repairPhotos.done = SYNC.hid;
+  let fixed = 0;
+  for (const i of items.filter(i => i.photoV)) {
+    const rec = await pget(i.id);
+    if (!rec || rec.v !== i.photoV) continue;          // not ours / older copy
+    let cloud;
+    try { cloud = await KSync.getPhoto(SYNC.hid, i.id); }
+    catch (e) { if (/permission/.test(e.code || '')) { toast('⚠️ อ่านรูปจากคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่'); return; } continue; }
+    if (!cloud || cloud.v !== i.photoV) { if (await sendPhoto(i.id, rec.data, i.photoV)) fixed++; else return; }
+  }
+  if (fixed) toast(`☁️ ส่งรูปที่ค้างอยู่ขึ้นคลาวด์แล้ว ${fixed} รูป`);
+}
 
 // ----- in the item form -----
 function setFormPhoto(src, msg) {
@@ -1434,7 +1459,7 @@ function applyPhotoDraft(it) {
     it.photoV = Date.now(); it.imgUrl = '';
     photoMem[it.id] = { v: it.photoV, url: photoDraft };
     pput(it.id, { v: it.photoV, data: photoDraft });
-    if (syncing()) KSync.putPhoto(SYNC.hid, it.id, photoDraft, it.photoV);
+    if (syncing()) sendPhoto(it.id, photoDraft, it.photoV);
   } else if (photoDraft === null) {
     if (it.photoV) { pdel(it.id); delete photoMem[it.id]; if (syncing()) KSync.deletePhoto(SYNC.hid, it.id); }
     it.photoV = 0; it.imgUrl = '';
@@ -1509,7 +1534,7 @@ function attach(hid) {
         .sort((a, b) => a.id - b.id);
       picked = {}; items.forEach(i => { if (i.picked) picked[i.id] = true; });
       save(); softRender();
-      if (!SYNC.remindChecked) { SYNC.remindChecked = true; setTimeout(autoRemind, 600); }
+      if (!SYNC.remindChecked) { SYNC.remindChecked = true; setTimeout(autoRemind, 600); setTimeout(repairPhotos, 2500); }
     },
     onHistory: list => { shopHistory = list.sort((a, b) => a.id - b.id); save(); softRender(); },
     onStatus: st => setSyncStatus(st.fromCache ? 'offline' : st.pending ? 'pending' : 'ok'),
