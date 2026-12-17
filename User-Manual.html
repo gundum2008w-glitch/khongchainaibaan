@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<title>User Manual — Home Pantry</title>
+<style>
+:root{--bg:#0b1120;--card:#111827;--card2:#1f2937;--line:#334155;--text:#f8fafc;--muted:#94a3b8;
+  --blue:#3b82f6;--green:#22c55e;--orange:#f97316;--purple:#a855f7;--yellow:#facc15;--red:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Sukhumvit Set","Thonburi","Segoe UI",sans-serif;line-height:1.6}
+.wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+header{text-align:center;padding:26px 10px 8px}
+.logo{font-size:56px;line-height:1}
+h1{font-size:30px;margin:10px 0 4px}
+.sub{color:var(--muted);font-size:16px}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
+.pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}
+.pill b{color:var(--yellow)}
+
+/* overview strip */
+.overview{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:26px 0 34px;position:relative}
+.ov{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center;font-size:13px;color:var(--muted)}
+.ov .n{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 auto 6px;border-radius:50%;font-weight:800;color:#fff;font-size:15px}
+.ov .e{font-size:24px;display:block}
+.ov b{display:block;color:var(--text);font-size:14px}
+
+/* step cards */
+.step{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;margin-bottom:22px}
+.card{min-width:0}
+.rail{display:flex;flex-direction:column;align-items:center}
+.num{width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.rail .line{flex:1;width:3px;background:linear-gradient(var(--line),transparent);margin-top:8px;border-radius:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.card h2{margin:0 0 2px;font-size:21px;display:flex;align-items:center;gap:8px}
+.card .time{color:var(--muted);font-size:13px;margin-bottom:12px}
+.c1{background:linear-gradient(135deg,#f97316,#ea580c)}.c2{background:linear-gradient(135deg,#3b82f6,#2563eb)}
+.c3{background:linear-gradient(135deg,#22c55e,#16a34a)}.c4{background:linear-gradient(135deg,#a855f7,#7e22ce)}
+.c5{background:linear-gradient(135deg,#ef4444,#b91c1c)}.c6{background:linear-gradient(135deg,#facc15,#ca8a04);color:#111}
+
+ol.do{margin:0;padding:0;list-style:none;counter-reset:d}
+ol.do li{counter-increment:d;position:relative;padding:8px 0 8px 36px;border-bottom:1px dashed #1e293b}
+ol.do li:last-child{border-bottom:none}
+ol.do li::before{content:counter(d);position:absolute;left:0;top:9px;width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+.path{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;vertical-align:middle}
+.path span{background:#0b1120;border:1px solid var(--line);border-radius:8px;padding:1px 9px;font-size:14px;font-weight:600}
+.path i{color:var(--muted);font-style:normal}
+.btnlike{display:inline-block;background:var(--blue);color:#fff;border-radius:8px;padding:1px 10px;font-weight:700;font-size:14px}
+.btnlike.g{background:#16a34a}.btnlike.o{background:#ea580c}
+kbd{background:#0b1120;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;padding:0 7px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+
+.tip,.warn,.ok{border-radius:12px;padding:10px 14px 10px 42px;margin-top:12px;font-size:14px;position:relative}
+.tip::before,.warn::before,.ok::before{position:absolute;left:14px;top:10px}
+.tip{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45)}
+.warn{background:rgba(250,204,21,.10);border:1px solid rgba(250,204,21,.45)}
+.ok{background:rgba(34,197,94,.10);border:1px solid rgba(34,197,94,.45)}
+.tip::before{content:"💡"}.warn::before{content:"⚠️"}.ok::before{content:"✅"}
+
+/* mock screens */
+.mock{background:#0b1120;border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden;font-size:13px}
+.mock .bar{background:#1e293b;padding:6px 10px;display:flex;gap:6px;align-items:center;color:var(--muted)}
+.mock .bar i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.mock .body{padding:12px 14px}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0}
+.sw{width:38px;height:22px;border-radius:99px;background:#475569;position:relative}
+.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px}
+.sw.on{background:#22c55e}.sw.on::after{left:18px}
+.radio{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0}
+.radio .dot{width:16px;height:16px;border-radius:50%;border:2px solid #64748b}
+.radio.sel{border-color:var(--blue);background:rgba(59,130,246,.08)}.radio.sel .dot{border:5px solid var(--blue)}
+.hl{outline:3px solid var(--yellow);outline-offset:2px;border-radius:6px}
+
+pre{margin:0;background:#020617;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.5;overflow:auto;max-height:260px;color:#cbd5e1}
+.code{position:relative;margin-top:12px}
+.copy{position:absolute;top:8px;right:8px;background:var(--blue);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:13px}
+.copy.done{background:#16a34a}
+#dom{padding-right:90px;white-space:normal;word-break:break-all}
+.cfg .k{color:#93c5fd}.cfg .s{color:#fca5a5}
+
+/* after setup */
+h3.sec{font-size:22px;margin:44px 0 16px;text-align:center}
+.flow{display:grid;grid-template-columns:1fr 40px 1fr 40px 1fr;align-items:stretch;gap:0;margin-bottom:14px}
+.fbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+.fbox .e{font-size:34px}.fbox b{display:block;margin:4px 0}.fbox small{color:var(--muted);font-size:13px;display:block}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:24px}
+.who{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;margin-bottom:6px;font-weight:700}
+.who.t{background:rgba(59,130,246,.2);color:#93c5fd}.who.w{background:rgba(236,72,153,.2);color:#f9a8d4}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.mini h4{margin:0 0 6px;font-size:16px}
+.mini p{margin:0;color:#cbd5e1;font-size:14px}
+.status{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.status div{background:var(--card2);border-radius:12px;padding:8px 14px;font-size:14px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:40px}
+
+@media (max-width:640px){
+  .overview{grid-template-columns:repeat(3,1fr)}
+  .step{grid-template-columns:44px minmax(0,1fr);gap:10px}.num{width:42px;height:42px;font-size:20px;border-radius:14px}
+  .flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);height:34px}
+  .grid2{grid-template-columns:1fr}
+  h1{font-size:25px}
+}
+@media print{
+  body{background:#fff;color:#111}.card,.ov,.fbox,.mini{background:#fff;border-color:#ccc}
+  pre{max-height:none;background:#f8fafc;color:#111}.copy{display:none}.step{break-inside:avoid}
+}
+
+/* shared extras for the two manuals */
+.toc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 6px}
+.toc a{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--text);text-decoration:none}
+.toc a:hover{border-color:var(--blue)}
+.part{display:flex;align-items:center;gap:12px;margin:46px 0 18px;scroll-margin-top:16px}
+.part .badge{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.part h2{margin:0;font-size:24px}
+.part p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.card{margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:18px}
+table.t{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+table.t th{text-align:left;color:var(--muted);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+table.t td{padding:9px 8px;border-bottom:1px dashed #1e293b;vertical-align:top}
+table.t tr:last-child td{border-bottom:none}
+.yes{color:#86efac;font-weight:700}.no{color:#fca5a5;font-weight:700}
+.tag2{display:inline-block;font-size:12px;border-radius:6px;padding:0 7px;margin-left:4px;font-weight:700;vertical-align:1px}
+.tag2.new{background:rgba(34,197,94,.2);color:#86efac}.tag2.always{background:rgba(59,130,246,.2);color:#93c5fd}
+.diagram{display:grid;grid-template-columns:1fr 36px 1fr 36px 1fr;align-items:center;margin:8px 0 4px}
+.node{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.node .e{font-size:30px}.node b{display:block}.node small{color:var(--muted);font-size:12.5px;display:block}
+.link{text-align:center;color:var(--muted);font-size:20px}
+details.fold{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:14px}
+details.fold summary{cursor:pointer;font-weight:700;font-size:17px}
+details.fold[open] summary{margin-bottom:14px}
+.tabsmock{display:grid;grid-template-columns:repeat(4,1fr);background:#0b1120;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:10px}
+.tabsmock div{padding:10px 4px;text-align:center;font-size:12.5px;color:var(--muted);border-right:1px solid #1e293b}
+.tabsmock div:last-child{border-right:none}
+.tabsmock div span{display:block;font-size:22px}
+.tabsmock div b{display:block;color:var(--text);font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.plat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.plat h3{margin:0 0 6px;font-size:18px}
+.faq{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.faq b{display:block;margin-bottom:4px}
+.faq span{color:#cbd5e1;font-size:14.5px}
+.rowmock{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:12px;padding:9px 10px;margin-top:10px}
+.rowmock .nm{flex:1;font-weight:600}.rowmock .nm small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.rowmock .stp{display:flex;align-items:center;background:#0b1120;border-radius:10px}
+.rowmock .stp i{font-style:normal;width:32px;text-align:center;font-size:18px}
+.rowmock .stp b{min-width:34px;text-align:center}
+.rowmock.low{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.5)}
+.chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.chk.on{background:#16a34a;border-color:#16a34a}
+@media (max-width:640px){
+  .diagram{grid-template-columns:1fr}.link{transform:rotate(90deg);height:30px}
+  .two{grid-template-columns:1fr}
+  table.t{font-size:13px}
+}
+.two>*,.plat,.card,.fold{min-width:0}
+table.t kbd{word-break:break-all;white-space:normal}
+@media (max-width:640px){ pre{white-space:pre-wrap;word-break:break-word} .wrap{padding-left:12px;padding-right:12px} }
+
+.remindmock{background:var(--card2);border:1px solid rgba(250,204,21,.45);border-radius:12px;padding:10px 12px}.remindmock small{display:block;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<a href="./" style="position:fixed;top:12px;left:12px;z-index:5;background:#1f2937;border:1px solid #334155;color:#f8fafc;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:14px">← Back to the app</a>
+<div class="wrap">
+<header>
+  <div class="logo">📦🛒</div>
+  <h1>Home Pantry — User Manual</h1>
+  <div class="sub">Track what's at home · know what to buy · see your spending · share with your household</div>
+  <div class="pills">
+    <div class="pill">📱 iPhone and Android</div>
+    <div class="pill">💸 <b>Free</b></div>
+    <div class="pill">📴 Works <b>offline</b></div>
+  </div>
+  <div class="toc">
+    <a href="#install">📲 Install</a><a href="#tour">🧭 Screens</a><a href="#add">➕ Add items</a><a href="#scan">📷 Scan</a><a href="#photo">🖼️ Photos</a><a href="#remind">⏰ Reminders</a>
+    <a href="#shop">🛒 Shopping</a><a href="#kidfood">🍱 Kid Meals</a><a href="#money">📊 Spending</a><a href="#sync">☁️ Household sync</a><a href="#settings">⚙️ Settings</a><a href="#faq">❓ FAQ</a>
+  </div>
+</header>
+
+<!-- INSTALL -->
+<div class="part" id="install"><div class="badge c2">📲</div><div><h2>Install on your phone</h2><p>No App Store / Play Store needed</p></div></div>
+<div class="card" style="text-align:center">
+  <div class="meta" style="color:var(--muted);font-size:14px">Open this link</div>
+  <div class="code" style="text-align:left"><pre id="applink">https://gundum2008w-glitch.github.io/khongchainaibaan/</pre><button class="copy" onclick="cp('applink',this)">Copy</button></div>
+</div>
+<div class="two">
+  <div class="plat"><h3>🍎 iPhone</h3>
+    <ol class="do"><li>Open the link in <b>Safari</b> (it must be Safari)</li><li>Tap the <b>Share</b> button <kbd>⬆︎</kbd> at the bottom</li><li>Choose <b>Add to Home Screen</b> › <b>Add</b></li><li>Open the app from the 🧺 icon on your Home Screen</li></ol></div>
+  <div class="plat"><h3>🤖 Android</h3>
+    <ol class="do"><li>Open the link in <b>Chrome</b></li><li>Tap the <kbd>⋮</kbd> menu at the top right</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b></li><li>Open the app from the 🧺 icon on your Home Screen</li></ol></div>
+</div>
+<div class="tip">Always open it from the Home Screen icon — it runs full screen and works offline · The app updates itself (the version number is at the top)</div>
+
+<!-- TOUR -->
+<div class="part" id="tour"><div class="badge c4">🧭</div><div><h2>The screens</h2><p>5 tabs at the bottom</p></div></div>
+<div class="card">
+  <div class="tabsmock">
+    <div><span>🛒</span><b>To Buy</b>Home screen · what's out or needed; tick while shopping</div>
+    <div><span>📦</span><b>Pantry</b>What you have at home; adjust amounts</div>
+    <div><span>🍱</span><b>Kid Meals</b>Breakfasts, lunchboxes, weekly plans</div>
+    <div><span>📊</span><b>Spending</b>Monthly summary and history</div>
+    <div><span>⚙️</span><b>Settings</b>Stores, units, sync, backup</div>
+  </div>
+  <div class="tip">The red number on the 🛒 tab = how many things to buy · Switch currency C$ / ฿ / $ at the top right</div>
+</div>
+
+<!-- ADD -->
+<div class="part" id="add"><div class="badge c3">➕</div><div><h2>Add and manage items</h2><p>📦 Pantry tab</p></div></div>
+<div class="card">
+  <ol class="do">
+    <li>Tap the blue round <span class="btnlike">+</span> button at the bottom right</li>
+    <li>Fill in <b>Name</b> · <b>Amount on hand</b> · <b>Unit</b> (bottle, tray, bag…) · <b>Price/unit</b> · <b>Minimum</b> · <b>Store</b></li>
+    <li>Tap <span class="btnlike">➕ Add item</span></li>
+  </ol>
+  <div class="rowmock"><div class="nm">1. Milk<small>C$1.75/bottle · Costco · min 1</small></div><div class="stp" style="flex-direction:column;padding:4px 12px"><b>2</b><small style="font-size:11px;color:var(--muted)">bottle</small></div><div class="stp" style="padding:10px 12px;color:var(--muted)">‹‹</div></div>
+  <div style="display:flex;justify-content:flex-end;gap:0;margin-top:6px;font-size:12.5px;color:var(--muted)"><span style="margin-right:22px">↑ <b style="color:var(--text)">[A]</b> amount left</span><span>↑ <b style="color:var(--text)">[B]</b> swipe left</span></div>
+  <div class="rowmock" style="padding:0;overflow:hidden"><div class="nm" style="padding:9px 10px">2. Eggs<small>C$2.34/tray · Walmart</small></div><div style="display:flex;align-self:stretch"><span style="background:#dc2626;padding:0 14px;display:flex;align-items:center;font-weight:700">Out</span><span style="background:#ea580c;padding:0 14px;display:flex;align-items:center;font-weight:700">To buy</span><span style="background:#475569;padding:0 14px;display:flex;align-items:center;font-weight:700">Cancel</span></div></div>
+  <table class="t" style="margin-top:12px">
+    <tr><td><b>[A]</b> Used some / bought more</td><td>Tap the <b>number</b> › <kbd>−</kbd> / <kbd>+</kbd> or type an amount</td></tr>
+    <tr><td><b>[B]</b> Ran out / want more</td><td><b>Swipe the item left</b> (or tap <kbd>‹‹</kbd>) and choose<br><b style="color:#fca5a5">Out</b> = sets it to 0 and adds it to the shopping list<br><b style="color:#fdba74">To buy</b> = adds it to the list even though some is left (tap again to remove)<br><b style="color:#c4b5fd">Move to…</b> = move between 📦 Stock ↔ 🧺 Misc<br><b>Cancel</b> = close</td></tr>
+    <tr><td>Change price, store, unit, or delete</td><td>Tap the item's <b>name</b></td></tr>
+    <tr><td>Search</td><td>Type in the 🔍 box (barcode numbers work too)</td></tr>
+  </table>
+  <div class="two" style="margin-top:12px">
+    <div class="plat"><h3>📦 Stock</h3><p style="margin:0;color:#cbd5e1;font-size:14px">Things you buy regularly. <b>Counted</b>, with a minimum — when it drops below the minimum it goes on the shopping list by itself</p></div>
+    <div class="plat"><h3>🧺 Misc</h3><p style="margin:0;color:#cbd5e1;font-size:14px">Things you don't buy regularly, like produce or clothes — <b>not counted</b>, no minimum. Swipe left › To buy when you want one · still counted in spending (shown separately)</p></div>
+  </div>
+  <div class="tip">Switch with the <b>📦 Stock / 🧺 Misc</b> buttons under the search box · New items go into the list you're looking at (you can change it in the form)</div>
+  <div class="ok">Items <b>below their minimum</b> turn red and appear on the 🛒 To Buy tab automatically · Items marked “To buy” turn orange · Recording a shopping trip clears the colours</div>
+</div>
+
+<!-- SCAN -->
+<div class="part" id="scan"><div class="badge c4">📷</div><div><h2>Scan barcodes / QR</h2><p>Add items faster, no typing</p></div></div>
+<div class="two">
+  <div class="plat"><h3>Add a new item</h3><ol class="do"><li>On 📦 tap <span class="btnlike" style="background:#9333ea">📷 Scan</span></li><li>Fit the barcode in the white frame, 10–20 cm (4–8 in) away</li><li>New product → the form opens with the barcode (many products get their name filled in too). Add a price › Add</li><li>Already in your pantry → tap <b>Add 1 to pantry</b></li></ol></div>
+  <div class="plat"><h3>If the camera doesn't open</h3><ol class="do"><li>Tap <span class="btnlike" style="background:#9333ea">📸 Take a photo of the barcode instead</span></li><li>Keep the barcode centred, sharp and straight › Use Photo</li><li>Or type the number under the barcode and tap <b>OK</b></li></ol>
+    <div class="tip">The first time, your phone asks for camera permission — tap <b>Allow</b></div></div>
+</div>
+<div class="tip">Older items without a barcode: tap the item › Barcode field › 📷 to link one. Next time a scan finds it instantly</div>
+
+<!-- PHOTO -->
+<div class="part" id="photo"><div class="badge c1">🖼️</div><div><h2>Product photos — buy the right one</h2><p>Save a photo of the brand and size you usually get, to check in the store</p></div></div>
+<div class="two">
+  <div class="plat"><h3>Add a photo</h3><ol class="do"><li>Tap the item's name (or ＋ for a new item)</li><li>📷 Product photo › <span class="btnlike" style="background:#9333ea">📷 Add photo</span></li><li>Get the front of the pack, brand and size clearly</li><li>Tap <b>💾 Save</b> · the app shrinks the photo for you</li></ol>
+    <div class="tip">When you scan a new barcode, some products come with a picture from the product database (needs internet to view). You can take your own instead</div></div>
+  <div class="plat"><h3>View photos</h3><ol class="do"><li>A small photo shows on the item in both 🛒 and 📦</li><li>Tap it = full-screen photo (doesn't tick the item)</li><li>Tap anywhere to close</li><li>Change it: take a new one · don't want it: <b>🗑️ Remove photo</b> › 💾</li></ol>
+    <div class="tip">With sync on, your household sees the same photos · The first load needs internet; then photos are kept on the phone for offline use</div></div>
+</div>
+
+<!-- REMIND -->
+<div class="part" id="remind"><div class="badge c6">⏰</div><div><h2>Reminders before things run out</h2><p>e.g. a bag of rice lasts about 3 months</p></div></div>
+<div class="step">
+  <div class="rail"><div class="num c4">1</div><div class="line"></div></div>
+  <div class="card"><h2>Set how long it lasts</h2><div class="time">Once per item</div>
+    <ol class="do"><li>Tap the item's <b>name</b> (or when adding a new one)</li><li>In <b>⏰ Remind before it runs out</b> pick <span class="btnlike" style="background:#334155">1 week</span> … <span class="btnlike">3 months</span> or type the number of days</li><li>Adjust <b>Remind (days before)</b> and <b>Last bought</b> if needed · the form shows when you'll be reminded › <span class="btnlike">💾 Save</span></li></ol></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c6">2</div><div class="line"></div></div>
+  <div class="card"><h2>The app reminds you</h2><div class="time">When you open the app on the reminder day</div>
+    <div class="remindmock"><b>Rice</b><small>Bought Sep 19 · lasts ~90 days · likely runs out in 5 days</small>
+      <div style="display:flex;gap:6px;margin-top:8px"><span class="btnlike o">🛒 To buy</span><span class="btnlike" style="background:#dc2626">It's out</span><span class="btnlike" style="background:#334155">Still have (+7 days)</span></div></div>
+    <table class="t" style="margin-top:10px">
+      <tr><td><b>🛒 To buy</b></td><td>Adds it to the shopping list</td></tr>
+      <tr><td><b>It's out</b></td><td>Sets the amount to 0 + adds it to the list</td></tr>
+      <tr><td><b>Still have (+7 days)</b></td><td>Reminds you again in 7 days</td></tr></table>
+    <div class="tip">Closed the popup? The 🛒 To Buy tab has a yellow bar <b>⏰ … running low</b> — tap it to reopen · In the pantry those items show a <b style="color:#fde68a">Running low</b> tag</div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c3">3</div></div>
+  <div class="card"><h2>Restarts by itself</h2><div class="time">When you restock</div>
+    <p style="margin:0">After you record a shopping trip (or refill from 0), the app starts counting again automatically</p>
+    <div class="warn">Reminders appear <b>only when you open the app</b> (no lock-screen notifications yet), at most every 6 hours</div></div>
+</div>
+
+<!-- SHOP -->
+<div class="part" id="shop"><div class="badge c1">🛒</div><div><h2>Go shopping</h2><p>🛒 To Buy tab</p></div></div>
+<div class="step">
+  <div class="rail"><div class="num c2">1</div><div class="line"></div></div>
+  <div class="card"><h2>📋 Send the list to whoever is shopping</h2><div class="time">Before you leave</div>
+    <p style="margin:0">Tap <span class="btnlike">📋 Copy</span> or <span class="btnlike" style="background:#9333ea">📤 Share</span> and paste into Messages, WhatsApp, LINE… <small style="color:var(--muted)">(No buttons? Turn them on in Settings › To Buy page)</small></p>
+    <pre style="margin-top:10px">🛒 Shopping list
+1. Eggs Qty 1 tray Price: C$2.34 (Walmart)
+💰 Total: C$2.34</pre></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c3">2</div><div class="line"></div></div>
+  <div class="card"><h2>✅ Tick what you pick up</h2><div class="time">While you walk the store · already grouped by store</div>
+    <div class="rowmock"><span class="chk on">✓</span><div class="nm" style="text-decoration:line-through;opacity:.6">Eggs<small>Buy 1 tray</small></div><b style="color:#fdba74">C$2.34</b></div>
+    <div class="rowmock"><span class="chk"></span><div class="nm">Bread<small>Buy 1 pc</small></div><b style="color:#fdba74">C$3.00</b></div>
+    <p style="margin:10px 0 0">Tap an item to tick it, or tap <span class="btnlike" style="background:#9333ea">📷 Scan what you picked</span> and scan the product</p>
+    <div class="ok">With sync on, ticks <b>show up on everyone's phone right away</b> — split up in the store without doubling up</div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c1">3</div></div>
+  <div class="card"><h2>🧾 Record the trip</h2><div class="time">After you pay</div>
+    <ol class="do"><li>Tap <span class="btnlike g">✅ Record shopping</span></li><li>Ticked items are pre-selected · change the amount and <b>real price</b> · pick the date</li><li>Tap <span class="btnlike g">✅ Save</span> → pantry amounts go up · red and “to buy” marks clear · spending is recorded</li></ol></div>
+</div>
+
+<!-- KIDFOOD -->
+<div class="part" id="kidfood"><div class="badge c3">🍱</div><div><h2>Kid Meals</h2><p>🍱 Kid Meals tab · breakfasts and school lunchboxes</p></div></div>
+<div class="step">
+  <div class="rail"><div class="num c2">1</div><div class="line"></div></div>
+  <div class="card"><h2>👧 Add your kids</h2><div class="time">Once · as many as you like</div>
+    <ol class="do"><li>🍱 tab › <span class="btnlike">➕ Add a child</span></li><li>Enter a name and <b>birth month/year</b> (for age and portion size)</li><li>Tap their <b>food allergies</b> · type <b>foods they won't eat</b>, e.g. mushrooms, pork · turn on <b>Nut-free school</b> if needed</li></ol>
+    <div class="tip">The app never picks menus with their allergens or foods they won't eat · On school days, lunches and snacks are nut-free if the school requires it · Under-4s don't get choking hazards (e.g. popcorn)</div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c3">2</div><div class="line"></div></div>
+  <div class="card"><h2>📅 Plan the day</h2><div class="time">Each morning, or the night before (tap › for tomorrow)</div>
+    <ol class="do"><li>Tap <span class="btnlike" style="background:#9333ea">✨ Plan today</span> → <b>breakfast</b> + <b>lunchbox</b> (main · veg & fruit · snack) for every child</li><li>Don't like one? Tap <b>🔄</b> to shuffle or <b>✏️</b> to choose (sorted by what your child likes and what's at home)</li><li>The green tags <b>🥦 Veg & fruit · 🍚 Grains · 🍗 Protein</b> show whether the day is balanced</li><li>After eating, tap <b>😋 Ate it all · 🙂 Half · 🙅 Didn't eat</b> → the app learns and picks favourites more often</li></ol>
+    <div class="tip">Several kids? In 👧 Kids, turn on <b>Same menu for all kids</b> (when everyone can eat it) to cook once · The yellow 🌙 bar lists what to prep tonight for tomorrow</div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c4">3</div><div class="line"></div></div>
+  <div class="card"><h2>🗓️ Plan the week</h2><div class="time">Sunday prep</div>
+    <ol class="do"><li><b>🗓️ Week</b> (on weekends it shows next week) › <span class="btnlike" style="background:#9333ea">✨ Plan the empty days (Mon–Fri)</span></li><li><span class="btnlike g">🛒 Ingredients needed</span> checks ingredients against your pantry; tick and <b>send to “To Buy”</b></li><li><span class="btnlike">🧑‍🍳 Prep ahead</span> shows what to make on Sunday, what to prep each night and which days need a hot thermos</li></ol>
+    <div class="tip">Tap any day in the week to open it and change menus</div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c6">4</div><div class="line"></div></div>
+  <div class="card"><h2>📖 Menu library</h2><div class="time">80 Thai and Western menus included</div>
+    <ol class="do"><li><span class="btnlike g">➕ Add my own menu</span> type the ingredients and the app ticks the allergens for you (editable)</li><li>For a library menu tap <b>📝 Copy and edit</b> to rename ingredients to match your pantry</li><li>Never want a menu picked? Tap <b>🙈 Hide</b></li></ol>
+    <div class="tip">If the app can't find something you have (e.g. “eggs” vs “Extra Large Eggs”), open that pantry item and add the ingredient name under <b>Also called</b></div></div>
+</div>
+<div class="step">
+  <div class="rail"><div class="num c1">5</div></div>
+  <div class="card"><h2>✨ AI ideas</h2><div class="time">Optional · uses your own Claude API key</div>
+    <ol class="do"><li>👧 Kids tab › AI section: paste an API key from console.anthropic.com (stored on this phone only, never synced)</li><li>Tap <span class="btnlike">✨ AI ideas</span>, pick a meal, add a request like “use leftover chicken”</li><li>The AI suggests 4 menus using what's at home, without repeating recent meals · tap <b>📅 Use today</b> or <b>💾 Save to library</b></li></ol></div>
+</div>
+<div class="warn" style="margin-top:12px">The allergy filter is only a <b>helper</b>. Real ingredients depend on the brand and recipe (soy sauce contains wheat, oyster sauce contains shellfish). Always read the label, and talk to a doctor about severe allergies</div>
+
+<!-- MONEY -->
+<div class="part" id="money"><div class="badge c2">📊</div><div><h2>Spending summary</h2><p>📊 Spending tab</p></div></div>
+<div class="card">
+  <div class="two">
+    <div><ol class="do"><li>💰 This month's total · trips · average per trip</li><li>📊 Compared with last month (red ↑ = spent more)</li><li>📈 Chart of the last 6 months</li></ol></div>
+    <div><ol class="do"><li>🗂️ By category (Stock / Misc)</li><li>🏪 By store</li><li>🏆 Most often bought</li><li>📝 Every trip (tap 🗑️ to delete a wrong one)</li></ol></div>
+  </div>
+</div>
+
+<!-- SYNC -->
+<div class="part" id="sync"><div class="badge c4">☁️</div><div><h2>Share with your household (sync)</h2><p>Optional — you can use it alone without signing up</p></div></div>
+<div class="flow">
+  <div class="fbox"><span class="who t">First person</span><div class="e">🏠</div><b>Create a household</b>
+    <small>Settings › ☁️ Turn on household sync › sign up with email › 🏠 Create household</small><small style="color:#86efac;margin-top:4px">Your items upload automatically</small></div>
+  <div class="arrow">➜</div>
+  <div class="fbox"><span class="who t">First person</span><div class="e">📤</div><b>Send an invite</b>
+    <small>Settings › 📤 Send invite › Messages / WhatsApp</small><small style="color:#fde68a;margin-top:4px">Link + 8-character code</small></div>
+  <div class="arrow">➜</div>
+  <div class="fbox"><span class="who w">Household member</span><div class="e">🔑</div><b>Join</b>
+    <small>Open the link › install the app › sign up with <b>their own</b> email › 🔑 Join</small><small style="color:#86efac;margin-top:4px">The code is filled in for you</small></div>
+</div>
+<div class="tip">The ☁️ Household sync card in Settings folds up to one line · tap ⌄ to see members, the invite code and sign-out</div>
+
+<!-- SETTINGS -->
+<div class="part" id="settings"><div class="badge c6">⚙️</div><div><h2>Settings</h2><p>⚙️ Settings tab</p></div></div>
+<div class="two">
+  <div class="plat"><h3>🏪 Stores · 📏 Units</h3><p style="margin:0;color:#cbd5e1;font-size:14px">Type a name and tap <b>Add</b> · tap ✕ to delete</p></div>
+  <div class="plat"><h3>💾 Backup</h3><p style="margin:0;color:#cbd5e1;font-size:14px"><b>⬇️ Export</b> › Save to Files / Google Drive<br><b>⬆️ Import</b> › pick a backup file to move phones or restore</p></div>
+  <div class="plat"><h3>ℹ️ App version</h3><p style="margin:0;color:#cbd5e1;font-size:14px">🔄 Check for updates · ♻️ Clear cache and reload (keeps your data)</p></div>
+  <div class="plat"><h3>🛒 Copy / Share buttons</h3><p style="margin:0;color:#cbd5e1;font-size:14px">The <b>Show 📋 Copy and 📤 Share buttons</b> switch hides or shows them on the To Buy page (per device)</p></div>
+  <div class="plat"><h3>💱 Currency</h3><p style="margin:0;color:#cbd5e1;font-size:14px">Top right: C$ / ฿ / $ · prices you type are in the selected currency</p></div>
+</div>
+
+<!-- FAQ -->
+<div class="part" id="faq"><div class="badge c5">❓</div><div><h2>FAQ</h2></div></div>
+<div class="faq"><b>Where is my data stored?</b><span>Solo: only on this phone · With sync: on your phone + in the app owner's Firebase cloud (the app owner can technically access it). People outside your household can't see your data</span></div>
+<div class="faq"><b>How do I move to a new phone?</b><span>With sync: install the app on the new phone › sign in with the same email › your data comes back · Solo: Export on the old phone › Import on the new one</span></div>
+<div class="faq"><b>If I delete the app icon, is my data gone?</b><span>Solo: <b>yes</b> (export a backup regularly) · With sync: no, just sign in again</span></div>
+<div class="faq"><b>iPhone says “Could not open the live camera”</b><span>Usually Lockdown Mode — use 📸 Take a photo of the barcode instead, or exclude this site: open it in Safari › aA › Website Settings › turn off Lockdown Mode for this site</span></div>
+<div class="faq"><b>Why do prices change when I switch currency?</b><span>The app converts with fixed exchange rates (see Settings). They're estimates, not today's rate</span></div>
+<div class="faq"><b>Are photos included in backups?</b><span>When you 📤 Export, the app asks whether to include product photos. Say yes to keep them in the file (it gets bigger)</span></div>
+<div class="faq"><b>Can I name items in any language?</b><span>Yes — item names, stores and units can be in English, Thai or anything else. Only the app's menus and buttons are in English</span></div>
+<div class="faq"><b>Problem or feature idea?</b><span>Take a screenshot (including the version number at the top) and send it to the app owner</span></div>
+
+<footer>Home Pantry · User manual · app version v2.9.0</footer>
+
+</div>
+<script>
+function cp(id, btn) {
+  const t = document.getElementById(id).innerText;
+  const done = () => { const o = btn.textContent; btn.textContent = 'Copied ✓'; btn.classList.add('done'); setTimeout(() => { btn.textContent = o; btn.classList.remove('done'); }, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallback(t, done)); else fallback(t, done);
+}
+function fallback(t, done) {
+  const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+}
+</script>
+</body>
+</html>
