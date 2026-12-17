@@ -282,7 +282,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.10.0';
 const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
@@ -472,7 +472,7 @@ function remindAct(id, what) {
 
 // Pop up by itself when the app is opened (at most every 6 hours)
 function autoRemind() {
-  if (!reminderItems().length) return;
+  if (!reminderItems().length || $('backdrop').classList.contains('open')) return;   // don't cover a sheet that is already open
   const last = +localStorage.getItem('remindShown') || 0;
   if (Date.now() - last < 6 * 3600 * 1000) return;
   openReminders(true);
@@ -600,7 +600,7 @@ function openItemSheet(id, preset) {
   const it = { ...base, ...(preset || {}) };
   openSheet(`
     <h3>${id ? 'Edit item' : 'New item'}</h3>
-    ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 Scan barcode / QR to fill in</button>`}
+    ${id ? '' : `<div class="grid2" style="margin:0 0 14px"><button class="btn purple" style="margin:0" onclick="scanIntoForm(0)">📷 Scan to fill in</button><button class="btn ghost" style="margin:0" onclick="pasteShared()">📥 Paste shared item</button></div>`}
     <label class="field"><span>Name <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="e.g. Eggs" autocomplete="off"></label>
     <label class="field"><span>Also called (optional) <small style="color:var(--muted)">matches meal-plan ingredients</small></span><input id="f_tags" value="${esc((it.tags || []).join(', '))}" placeholder="e.g. eggs (or several: eggs, ไข่)" autocomplete="off"></label>
     <div class="field"><span>📷 Product photo <small style="color:var(--muted)">so you buy the right one${SYNC.hid ? ' · shared with your household' : ''}</small></span>
@@ -638,6 +638,7 @@ function openItemSheet(id, preset) {
       <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="Optional" inputmode="numeric" autocomplete="off">
         <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="Scan">📷</button></div></div>
     <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 Save' : '➕ Add item'}</button>
+    ${id ? `<button class="btn ghost" onclick="shareItem(${id})">📤 Share with a friend</button>` : ''}
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ Delete this item</button>` : ''}`);
   lifeHint();
   showFormPhoto(id);
@@ -1474,6 +1475,100 @@ function applyPhotoDraft(it) {
   photoDraft = undefined; photoDraftUrl = '';
 }
 
+// ---------- 📤 Share one item with a friend (outside the household) ----------
+// The item travels inside the link (#item=…), so nothing is uploaded anywhere. The photo is attached to the message when the phone allows it.
+const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = str => decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/'))));
+function shareLink(i) {
+  const d = { v: 1, n: i.name, p: +i.price || 0, u: i.unit, s: i.store, k: isMisc(i) ? 'misc' : 'stock' };
+  if (i.barcode) d.b = i.barcode;
+  if (i.tags && i.tags.length) d.t = i.tags;
+  if (i.imgUrl) d.i = i.imgUrl;
+  return location.origin + location.pathname + '#item=' + b64u(JSON.stringify(d));
+}
+function shareText(i, link) {
+  return `🛒 ${i.name}\n💲 ${i.price ? money(i.price) + ' / ' + i.unit : '—'} · ${i.store}${i.barcode ? '\n🔖 Barcode ' + i.barcode : ''}\n\n➕ Add it to your Home Pantry:\n${link}`;
+}
+async function shareItem(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  const link = shareLink(i), text = shareText(i, link);
+  let files;
+  const rec = await photoRecord(i);
+  if (rec && rec.data) {
+    try { const blob = await (await fetch(rec.data)).blob(); files = [new File([blob], (i.name.replace(/[^\w\u0E00-\u0E7F -]/g, '').trim() || 'item') + '.jpg', { type: 'image/jpeg' })]; } catch (e) {}
+  }
+  if (navigator.share) {
+    try {
+      if (files && navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, text });
+      else await navigator.share({ title: i.name, text });
+      return;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  copyText(text, 'Copied ✅ Paste it to your friend');
+}
+function copyText(t, msg) {
+  const done = () => toast(msg);
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done)); else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done) {
+  const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done();
+}
+// Read a shared item from a link, a whole message, or the bare code
+function parseShared(text) {
+  const m = String(text || '').match(/#item=([A-Za-z0-9_-]+)/) || String(text || '').trim().match(/^([A-Za-z0-9_-]{20,})$/);
+  if (!m) return null;
+  try {
+    const d = JSON.parse(unb64u(m[1]));
+    if (!d || typeof d.n !== 'string' || !d.n.trim()) return null;
+    return {
+      name: d.n.trim().slice(0, 120), price: Math.max(0, +d.p || 0), unit: String(d.u || 'pc').slice(0, 30), store: String(d.s || stores[0]).slice(0, 40),
+      barcode: String(d.b || '').slice(0, 40), tags: Array.isArray(d.t) ? d.t.map(String).slice(0, 8) : [], kind: d.k === 'misc' ? 'misc' : 'stock',
+      imgUrl: /^https:\/\//.test(d.i || '') ? d.i : ''
+    };
+  } catch (e) { return null; }
+}
+let sharedIn = null;
+function openShared(it) {
+  sharedIn = it;
+  const have = items.find(i => (it.barcode && i.barcode === it.barcode) || i.name.toLowerCase() === it.name.toLowerCase());
+  const iosSafari = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  openSheet(`
+    <h3>📥 A friend shared an item</h3>
+    ${it.imgUrl ? `<div class="photobox" style="margin-bottom:12px"><img src="${esc(it.imgUrl)}" alt=""></div>` : ''}
+    <div class="row" style="margin:0 0 12px"><div class="row-main"><div class="name">${esc(it.name)}</div>
+      <div class="meta">${it.price ? money(it.price) + ' / ' + esc(it.unit) : 'No price'} · ${esc(it.store)}${it.barcode ? ' · 🔖 ' + esc(it.barcode) : ''}</div></div></div>
+    ${have ? `<div class="hint">You already have <b>${esc(have.name)}</b> in your pantry.</div>` : ''}
+    <button class="btn blue" onclick="acceptShared()">➕ Add to my pantry</button>
+    ${have ? `<button class="btn ghost" onclick="openItemSheet(${have.id})">✏️ Open my ${esc(have.name)}</button>` : ''}
+    ${iosSafari ? `<div class="hint" style="margin-top:6px">Use Home Pantry from your Home Screen? Safari keeps a separate copy. Tap <b>📋 Copy</b>, open the app, tap <b>+</b> › <b>📥 Paste shared item</b>.</div>
+      <button class="btn ghost" onclick="copyText(shareLink(sharedIn), 'Copied — now open the Home Pantry app')">📋 Copy</button>` : ''}
+    <div class="hint" style="margin-top:6px">Got a photo with it? Save it, then add it with 📷 Add photo.</div>
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+}
+function acceptShared() {
+  const it = sharedIn; if (!it) return;
+  let changed = false;
+  if (!stores.includes(it.store)) { stores.push(it.store); changed = true; }
+  if (!units.includes(it.unit)) { units.push(it.unit); changed = true; }
+  if (changed) { syncMeta(); save(); }
+  photoDraft = undefined; photoDraftUrl = it.imgUrl || '';
+  openItemSheet(null, { name: it.name, price: it.price, unit: it.unit, store: it.store, barcode: it.barcode, tags: it.tags, kind: it.kind, amount: 0, minAmount: it.kind === 'misc' ? 0 : 1 });
+}
+async function pasteShared() {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch (e) {}
+  if (!t) t = prompt('Paste the shared link or message here') || '';
+  const it = parseShared(t);
+  if (it) openShared(it); else toast('No shared item found — copy the whole link first');
+}
+function checkSharedLink() {
+  if (!location.hash.startsWith('#item=')) return;
+  const it = parseShared(location.hash);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (it) setTimeout(() => openShared(it), 300); else toast('This shared link looks broken');
+}
+
 // ---------- Sync with family (optional) ----------
 // Paste the Firebase web config here to enable the "Household sync" option. Without it the app is solo-only.
 const FIREBASE_CONFIG = window.KSYNC_TEST_CONFIG || {
@@ -1753,6 +1848,8 @@ function closeSheet() {
 // ---------- Start ----------
 render();
 setTimeout(autoRemind, 900);
+checkSharedLink();
+window.addEventListener('hashchange', checkSharedLink);
 $('ver').textContent = 'v' + APP_VERSION;
 if (FIREBASE_CONFIG && (syncState || pendingJoin)) { SYNC.authHooked = true; startSync(); }
 if (FIREBASE_CONFIG && pendingJoin) setTimeout(() => {
