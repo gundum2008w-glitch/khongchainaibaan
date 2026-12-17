@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ของใช้ในบ้าน">
+<meta name="apple-mobile-web-app-title" content="Home Pantry">
 <meta name="theme-color" content="#0b1120">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -14,7 +14,7 @@
 <script src="zxing-reader.js"></script>
 <script src="zxing-js.min.js"></script>
 <script src="kidfood.js"></script>
-<title>ของใช้ในบ้าน</title>
+<title>Home Pantry</title>
 <style>
 :root{
   --bg:#0b1120;--card:#111827;--card2:#1f2937;--line:#334155;--text:#f8fafc;--muted:#94a3b8;
@@ -118,6 +118,13 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .photobox img{width:100%;height:100%;object-fit:contain;background:#fff}
 .pview{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 .pview[hidden]{display:none}
+.fold-h{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fold-h h3{margin:0}
+.chev{width:34px;height:34px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;padding-bottom:6px;box-sizing:border-box;transition:transform .2s;color:var(--muted)}
+.chev.up{transform:rotate(180deg);padding:6px 0 0}
+.fold-h + .line{margin-top:10px}
+.fold-sum{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:15px;cursor:pointer}
+.fold-sum span{color:var(--muted);white-space:nowrap}
 .pview-x{width:48px;height:48px;border-radius:50%;border:none;background:#e5322d;color:#fff;font-size:24px;font-weight:700}
 .pview img{max-width:100%;max-height:80vh;border-radius:12px;background:#fff}
 .pview div{color:#fff;margin-top:12px;font-size:16px;text-align:center}
@@ -246,8 +253,8 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 </head>
 <body>
 <header class="topbar">
-  <h1>📦 ของใช้ในบ้าน <span id="ver" class="ver"></span> <span id="syncBadge" style="font-size:15px"></span></h1>
-  <select id="cur" class="cur" onchange="setCurrency(this.value)" aria-label="สกุลเงิน">
+  <h1>📦 Home Pantry <span id="ver" class="ver"></span> <span id="syncBadge" style="font-size:15px"></span></h1>
+  <select id="cur" class="cur" onchange="setCurrency(this.value)" aria-label="Currency">
     <option value="CAD">C$ CAD</option>
     <option value="THB">฿ THB</option>
     <option value="USD">$ USD</option>
@@ -256,27 +263,27 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 
 <main id="view"></main>
 
-<button id="fab" class="fab" onclick="openItemSheet(0)" aria-label="เพิ่มรายการ">+</button>
+<button id="fab" class="fab" onclick="openItemSheet(0)" aria-label="Add item">+</button>
 
 <nav class="tabbar">
-  <button class="tab" data-tab="shopping" onclick="setTab('shopping')"><span class="ic">🛒</span>ต้องซื้อ<span id="badge" class="badge" hidden></span></button>
-  <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>คลังของ</button>
-  <button class="tab" data-tab="kidfood" id="kfTab" onclick="setTab('kidfood')"><span class="ic">🍱</span>อาหารลูก</button>
-  <button class="tab" data-tab="expense" onclick="setTab('expense')"><span class="ic">📊</span>ค่าใช้จ่าย</button>
-  <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="ic">⚙️</span>ตั้งค่า</button>
+  <button class="tab" data-tab="shopping" onclick="setTab('shopping')"><span class="ic">🛒</span>To Buy<span id="badge" class="badge" hidden></span></button>
+  <button class="tab" data-tab="inventory" onclick="setTab('inventory')"><span class="ic">📦</span>Pantry</button>
+  <button class="tab" data-tab="kidfood" id="kfTab" onclick="setTab('kidfood')"><span class="ic">🍱</span>Kid Meals</button>
+  <button class="tab" data-tab="expense" onclick="setTab('expense')"><span class="ic">📊</span>Spending</button>
+  <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="ic">⚙️</span>Settings</button>
 </nav>
 
 <div id="backdrop" class="backdrop" onclick="if(event.target===this)closeSheet()">
-  <div class="sheet"><div class="sheet-top"><div class="grab"></div><button class="sheet-x" onclick="closeSheet()" aria-label="ปิด">✕</button></div><div id="sheetBody"></div></div>
+  <div class="sheet"><div class="sheet-top"><div class="grab"></div><button class="sheet-x" onclick="closeSheet()" aria-label="Close">✕</button></div><div id="sheetBody"></div></div>
 </div>
 <div id="toast" class="toast"></div>
-<div id="pview" class="pview" hidden onclick="closePhoto()"><img id="pview_img" alt=""><div id="pview_cap"></div><button class="pview-x" style="position:fixed;top:calc(14px + var(--st));right:14px" aria-label="ปิดรูป">✕</button></div>
+<div id="pview" class="pview" hidden onclick="closePhoto()"><img id="pview_img" alt=""><div id="pview_cap"></div><button class="pview-x" style="position:fixed;top:calc(14px + var(--st));right:14px" aria-label="Close photo">✕</button></div>
 
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.8.1';
-const APP_DATE = '14 ธ.ค. 2026';
+const APP_VERSION = '2.9.0';
+const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
 const RATES = { THB: 1, USD: 0.028, CAD: 0.039 };   // base currency = THB (same as earlier versions)
@@ -284,16 +291,16 @@ const SYM = { THB: '฿', USD: '$', CAD: 'C$' };
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 
 let items = load('groceryItems') || [
-  { id: 1, name: 'นม', amount: 2, price: 45, minAmount: 1, store: 'Costco', unit: 'ขวด' },
-  { id: 2, name: 'ไข่', amount: 0, price: 60, minAmount: 1, store: 'Walmart', unit: 'ถาด' },
-  { id: 3, name: 'ข้าว', amount: 5, price: 250, minAmount: 2, store: 'Costco', unit: 'ถุง' }
+  { id: 1, name: 'Milk', amount: 2, price: 45, minAmount: 1, store: 'Costco', unit: 'bottle' },
+  { id: 2, name: 'Eggs', amount: 0, price: 60, minAmount: 1, store: 'Walmart', unit: 'tray' },
+  { id: 3, name: 'Rice', amount: 5, price: 250, minAmount: 2, store: 'Costco', unit: 'bag' }
 ];
 let currency = localStorage.getItem('currency') || 'CAD';
 if (!RATES[currency]) currency = 'CAD';
 let stores = load('stores') || ['Costco', 'Walmart', 'Dollarama'];
-let units = load('units') || ['ชิ้น', 'ถาด', 'ฟอง', 'ขวด', 'ถุง', 'กล่อง', 'แพ็ค', 'กระป๋อง'];
+let units = load('units') || ['pc', 'tray', 'dozen', 'bottle', 'bag', 'box', 'pack', 'can', 'kg', 'lb'];
 let shopHistory = load('shoppingHistory') || [];
-items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
+items.forEach(i => { i.unit = i.unit || 'pc'; i.store = i.store || stores[0]; });
 
 let tab = 'shopping', filter = 'all', query = '';
 let openSwipe = null;   // id of the inventory row whose action buttons are showing
@@ -309,7 +316,7 @@ function save() {
     localStorage.setItem('stores', JSON.stringify(stores));
     localStorage.setItem('units', JSON.stringify(units));
     localStorage.setItem('shoppingHistory', JSON.stringify(shopHistory));
-  } catch (e) { toast('บันทึกข้อมูลไม่สำเร็จ'); }
+  } catch (e) { toast('Could not save data'); }
 }
 
 // ---------- Helpers ----------
@@ -360,21 +367,21 @@ function viewInventory() {
   const segLow = items.filter(i => (invKind === 'misc') === isMisc(i) && isLow(i)).length;
   return `
     <div class="stats">
-      <div class="stat g"><small>มูลค่าของในบ้าน</small><b>${money(total)}</b></div>
-      <div class="stat o"><small>ต้องซื้อเพิ่ม (${low.length})</small><b>${money(needTotal)}</b></div>
+      <div class="stat g"><small>Pantry value</small><b>${money(total)}</b></div>
+      <div class="stat o"><small>To buy (${low.length})</small><b>${money(needTotal)}</b></div>
     </div>
     <div class="toolbar">
-      <input class="search" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML();fillPhotos()">
-      <button class="scan-btn" onclick="openScanner('add')">📷 สแกน</button>
+      <input class="search" type="search" placeholder="🔍 Search item / barcode..." value="${esc(query)}" oninput="query=this.value;$('invList').innerHTML=invListHTML();fillPhotos()">
+      <button class="scan-btn" onclick="openScanner('add')">📷 Scan</button>
     </div>
     <div class="seg">
-      <button class="${invKind === 'stock' ? 'on' : ''}" onclick="setInvKind('stock')">📦 สต็อก <b>${nStock}</b></button>
-      <button class="${invKind === 'misc' ? 'on' : ''}" onclick="setInvKind('misc')">🧺 เบ็ดเตล็ด <b>${nMisc}</b></button>
+      <button class="${invKind === 'stock' ? 'on' : ''}" onclick="setInvKind('stock')">📦 Stock <b>${nStock}</b></button>
+      <button class="${invKind === 'misc' ? 'on' : ''}" onclick="setInvKind('misc')">🧺 Misc <b>${nMisc}</b></button>
     </div>
-    ${invKind === 'misc' ? '<div class="hint">ของที่ไม่ได้ซื้อประจำ (ผัก ผลไม้ เสื้อผ้า ฯลฯ) — ไม่นับจำนวน ไม่มีขั้นต่ำ ปัดซ้าย › ต้องซื้อ เมื่ออยากซื้อ และใช้บันทึกค่าใช้จ่าย</div>' : ''}
+    ${invKind === 'misc' ? '<div class="hint">Things you don\'t buy regularly (produce, clothes, etc.) — no count, no minimum. Swipe left › To buy when you want one; still counted in spending</div>' : ''}
     <div class="chips">
-      <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">ทั้งหมด ${invKind === 'misc' ? nMisc : nStock}</button>
-      <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">ต้องซื้อ ${segLow}</button>
+      <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">All ${invKind === 'misc' ? nMisc : nStock}</button>
+      <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">To buy ${segLow}</button>
     </div>
     <div id="invList">${invListHTML()}</div>`;
 }
@@ -382,29 +389,29 @@ function viewInventory() {
 function invListHTML() {
   const q = query.trim().toLowerCase();
   const list = items.filter(i => (invKind === 'misc') === isMisc(i) && (filter === 'all' || isLow(i)) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
-  if (!list.length) return `<div class="empty">${q || filter === 'low' ? 'ไม่พบรายการ' : invKind === 'misc' ? 'ยังไม่มีของเบ็ดเตล็ด<br>กดปุ่ม + เพื่อเพิ่ม หรือย้ายจากสต็อก (ปัดซ้าย › ย้าย)' : 'ยังไม่มีรายการ<br>กดปุ่ม + เพื่อเพิ่มของ'}</div>`;
+  if (!list.length) return `<div class="empty">${q || filter === 'low' ? 'No items found' : invKind === 'misc' ? 'No misc items yet<br>Tap + to add, or move one from Stock (swipe left › Move)' : 'No items yet<br>Tap + to add one'}</div>`;
   return list.map(i => {
     const misc = isMisc(i), low = isOut(i);
     const n = list.indexOf(i) + 1;
     const ls = lifeState(i);
-    const tag = low ? '<span class="tag">หมด</span>' : i.want ? '<span class="tag want">ต้องซื้อ</span>'
-      : ls ? `<span class="tag soon">${ls === 'over' ? 'ถึงกำหนด' : 'ใกล้หมด'}</span>` : '';
+    const tag = low ? '<span class="tag">Out</span>' : i.want ? '<span class="tag want">To buy</span>'
+      : ls ? `<span class="tag soon">${ls === 'over' ? 'Due' : 'Running low'}</span>` : '';
     const acts = misc ? 3 : 4;
     return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}" style="--w:${acts * 74}px">
       <div class="acts">
-        ${misc ? '' : `<button class="act out" onclick="markOut(${i.id})">หมด</button>`}
-        <button class="act buy" onclick="toggleWant(${i.id})">${i.want ? 'ไม่ต้อง<br>ซื้อแล้ว' : 'ต้องซื้อ'}</button>
-        <button class="act move" onclick="moveKind(${i.id})">ย้ายไป<br>${misc ? 'สต็อก' : 'เบ็ดเตล็ด'}</button>
-        <button class="act cancel" onclick="closeSwipe()">ยกเลิก</button>
+        ${misc ? '' : `<button class="act out" onclick="markOut(${i.id})">Out</button>`}
+        <button class="act buy" onclick="toggleWant(${i.id})">${i.want ? 'Don\'t<br>need' : 'To buy'}</button>
+        <button class="act move" onclick="moveKind(${i.id})">Move to<br>${misc ? 'Stock' : 'Misc'}</button>
+        <button class="act cancel" onclick="closeSwipe()">Cancel</button>
       </div>
       <div class="row front ${low ? 'low' : i.want ? 'want' : ''}">
         ${thumbHTML(i)}
         <div class="row-main" onclick="openItemSheet(${i.id})">
           <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${tag}</div>
-          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · ขั้นต่ำ ${i.minAmount}`}${i.barcode ? ' · 🏷️' : ''}</div>
+          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · min ${i.minAmount}`}${i.barcode ? ' · 🏷️' : ''}</div>
         </div>
-        ${misc ? '' : `<button class="qtybox" onclick="openQty(${i.id})" aria-label="จำนวนที่เหลือ"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>`}
-        <button class="handle" onclick="toggleSwipe(${i.id})" aria-label="ตัวเลือก">‹‹</button>
+        ${misc ? '' : `<button class="qtybox" onclick="openQty(${i.id})" aria-label="Amount left"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>`}
+        <button class="handle" onclick="toggleSwipe(${i.id})" aria-label="Options">‹‹</button>
       </div>
     </div>`;
   }).join('');
@@ -428,28 +435,28 @@ function lifeState(i, now = Date.now()) {
 function reminderItems(now = Date.now()) {
   return items.filter(i => lifeState(i, now) && !(i.snoozeUntil > now) && !i.want && !(isOut(i)));
 }
-const fmtDay = ms => new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+const fmtDay = ms => new Date(ms).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: '2-digit' });
 function dueText(i, now = Date.now()) {
   const d = Math.round((dueAt(i) - now) / DAY);
-  return d > 0 ? `น่าจะหมดใน ${d} วัน (${fmtDay(dueAt(i))})` : d === 0 ? 'น่าจะหมดวันนี้' : `เลยกำหนดมา ${-d} วัน`;
+  return d > 0 ? `likely runs out in ${d} day${d === 1 ? '' : 's'} (${fmtDay(dueAt(i))})` : d === 0 ? 'likely runs out today' : `${-d} day${d === -1 ? '' : 's'} overdue`;
 }
 
 function openReminders(auto) {
   const list = reminderItems();
-  if (!list.length) { if (!auto) toast('ไม่มีของใกล้หมดตอนนี้ ✅'); closeSheet(); render(); return; }
+  if (!list.length) { if (!auto) toast('Nothing running low right now ✅'); closeSheet(); render(); return; }
   if (auto && $('backdrop').classList.contains('open')) return;   // don't cover something the user is doing
   openSheet(`
-    <h3>⏰ ของใกล้หมด / ควรเช็ก</h3>
-    <div class="hint">ตามระยะเวลาที่ตั้งไว้ในแต่ละรายการ — เลือกว่าจะทำอะไร</div>
+    <h3>⏰ Running low / worth checking</h3>
+    <div class="hint">Based on the shelf life set for each item — choose what to do</div>
     ${list.map(i => `<div class="remind ${lifeState(i) === 'over' ? 'over' : ''}">
       <div class="name">${esc(i.name)}</div>
-      <div class="meta" style="white-space:normal">ซื้อเมื่อ ${fmtDay(i.boughtAt)} · ใช้ได้ ~${i.lifeDays} วัน · <b>${dueText(i)}</b>${isMisc(i) ? '' : ` · เหลือ ${i.amount} ${esc(i.unit)}`}</div>
+      <div class="meta" style="white-space:normal">Bought ${fmtDay(i.boughtAt)} · lasts ~${i.lifeDays} days · <b>${dueText(i)}</b>${isMisc(i) ? '' : ` · ${i.amount} ${esc(i.unit)} left`}</div>
       <div class="remind-acts">
-        <button class="btn" style="background:#ea580c" onclick="remindAct(${i.id},'buy')">🛒 ต้องซื้อ</button>
-        ${isMisc(i) ? '' : `<button class="btn" style="background:#dc2626" onclick="remindAct(${i.id},'out')">หมดแล้ว</button>`}
-        <button class="btn ghost" onclick="remindAct(${i.id},'snooze')">ยังมี (+7 วัน)</button>
+        <button class="btn" style="background:#ea580c" onclick="remindAct(${i.id},'buy')">🛒 To buy</button>
+        ${isMisc(i) ? '' : `<button class="btn" style="background:#dc2626" onclick="remindAct(${i.id},'out')">It's out</button>`}
+        <button class="btn ghost" onclick="remindAct(${i.id},'snooze')">Still have (+7 days)</button>
       </div></div>`).join('')}
-    <button class="btn ghost" onclick="closeSheet()">ปิด (เตือนอีกครั้งตอนเปิดแอปครั้งหน้า)</button>`);
+    <button class="btn ghost" onclick="closeSheet()">Close (remind me next time I open the app)</button>`);
   try { localStorage.setItem('remindShown', String(Date.now())); } catch (e) {}
 }
 
@@ -459,7 +466,7 @@ function remindAct(id, what) {
   if (what === 'out') { it.amount = 0; it.want = true; if (syncing()) KSync.setFields(SYNC.hid, id, { amount: 0, want: true }); }
   if (what === 'snooze') { it.snoozeUntil = Date.now() + 7 * DAY; if (syncing()) KSync.setFields(SYNC.hid, id, { snoozeUntil: it.snoozeUntil }); }
   save();
-  toast(what === 'snooze' ? `จะเตือน "${it.name}" อีกครั้งใน 7 วัน` : `เพิ่ม "${it.name}" ในรายการต้องซื้อ`);
+  toast(what === 'snooze' ? `Will remind about "${it.name}" again in 7 days` : `Added "${it.name}" to the shopping list`);
   openReminders(false);
 }
 
@@ -481,20 +488,20 @@ function syncSwipeDom() {
   });
 }
 
-// "หมด": nothing left, and put it on the shopping list
+// "Out": nothing left, and put it on the shopping list
 function markOut(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   it.amount = 0; it.want = true; openSwipe = null;
   if (syncing()) KSync.setFields(SYNC.hid, id, { amount: 0, want: true });
-  save(); render(); toast(`"${it.name}" หมดแล้ว — เพิ่มในรายการต้องซื้อ`);
+  save(); render(); toast(`"${it.name}" is out — added to the shopping list`);
 }
 
-// "ต้องซื้อ": put on the shopping list even though some is left (tap again to take it off)
+// "To buy": put on the shopping list even though some is left (tap again to take it off)
 function toggleWant(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   it.want = !it.want; openSwipe = null;
   if (syncing()) KSync.setFields(SYNC.hid, id, { want: it.want });
-  save(); render(); toast(it.want ? `เพิ่ม "${it.name}" ในรายการต้องซื้อ` : `เอา "${it.name}" ออกจากรายการต้องซื้อ`);
+  save(); render(); toast(it.want ? `Added "${it.name}" to the shopping list` : `Removed "${it.name}" from the shopping list`);
 }
 
 // Swipe a row left to show the actions; swipe right (or tap elsewhere) to hide them.
@@ -540,15 +547,15 @@ function openQty(id) {
   closeSwipe();
   openSheet(`
     <h3>${esc(it.name)}</h3>
-    <div class="hint">จำนวนที่เหลือในบ้าน · ขั้นต่ำ ${it.minAmount} ${esc(it.unit)}</div>
+    <div class="hint">Amount left at home · min ${it.minAmount} ${esc(it.unit)}</div>
     <div class="qtysheet">
-      <button onclick="qtyStep(${id},-1)" aria-label="ลด">−</button>
+      <button onclick="qtyStep(${id},-1)" aria-label="Decrease">−</button>
       <div><b id="q_val">${it.amount}</b><small>${esc(it.unit)}</small></div>
-      <button onclick="qtyStep(${id},1)" aria-label="เพิ่ม">+</button>
+      <button onclick="qtyStep(${id},1)" aria-label="Increase">+</button>
     </div>
-    <div class="add-line"><input id="q_set" type="number" inputmode="decimal" placeholder="หรือพิมพ์จำนวน" onkeydown="if(event.key==='Enter')qtySet(${id})">
-      <button class="btn blue" onclick="qtySet(${id})">ตั้งค่า</button></div>
-    <button class="btn ghost" onclick="closeSheet()">เสร็จ</button>`);
+    <div class="add-line"><input id="q_set" type="number" inputmode="decimal" placeholder="or type an amount" onkeydown="if(event.key==='Enter')qtySet(${id})">
+      <button class="btn blue" onclick="qtySet(${id})">Set</button></div>
+    <button class="btn ghost" onclick="closeSheet()">Done</button>`);
 }
 function qtyStep(id, d) {
   step(id, d);
@@ -558,7 +565,7 @@ function qtyStep(id, d) {
 function qtySet(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   const v = parseFloat($('q_set').value);
-  if (isNaN(v) || v < 0) { toast('ใส่ตัวเลข 0 ขึ้นไป'); return; }
+  if (isNaN(v) || v < 0) { toast('Enter a number, 0 or more'); return; }
   const refill = it.amount === 0 && v > 0 && it.lifeDays > 0;
   it.amount = +v.toFixed(2);
   if (refill) { it.boughtAt = Date.now(); it.snoozeUntil = 0; }
@@ -566,12 +573,12 @@ function qtySet(id) {
   save(); render(); closeSheet();
 }
 
-// Move an item between 📦 สต็อก and 🧺 เบ็ดเตล็ด
+// Move an item between 📦 Stock and 🧺 Misc
 function moveKind(id) {
   const it = items.find(x => x.id === id); if (!it) return;
   it.kind = isMisc(it) ? 'stock' : 'misc'; openSwipe = null;
   if (syncing()) KSync.setFields(SYNC.hid, id, { kind: it.kind });
-  save(); render(); toast(`ย้าย "${it.name}" ไป${isMisc(it) ? 'เบ็ดเตล็ด' : 'สต็อก'}แล้ว`);
+  save(); render(); toast(`Moved "${it.name}" to ${isMisc(it) ? 'Misc' : 'Stock'}`);
 }
 
 function step(id, d) {
@@ -592,46 +599,46 @@ function openItemSheet(id, preset) {
   const base = id ? items.find(x => x.id === id) : { name: '', amount: 1, price: 0, minAmount: 1, store: stores[0], unit: units[0], barcode: '', kind: tab === 'inventory' ? invKind : 'stock' };
   const it = { ...base, ...(preset || {}) };
   openSheet(`
-    <h3>${id ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
-    ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 สแกน Barcode / QR เพื่อกรอกอัตโนมัติ</button>`}
-    <label class="field"><span>ชื่อรายการ <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="เช่น ไข่ไก่" autocomplete="off"></label>
-    <label class="field"><span>ชื่อเรียก (ไม่บังคับ) <small style="color:var(--muted)">ใช้จับคู่กับวัตถุดิบในเมนูอาหาร</small></span><input id="f_tags" value="${esc((it.tags || []).join(', '))}" placeholder="เช่น ไข่ หรือ ไข่, ไข่ไก่" autocomplete="off"></label>
-    <div class="field"><span>📷 รูปสินค้า <small style="color:var(--muted)">กันซื้อผิด${SYNC.hid ? ' · คนในบ้านเห็นด้วย' : ''}</small></span>
-      <div class="photobox" onclick="if($('f_photo').src&&!$('f_photo').hidden)viewPhotoSrc($('f_photo').src,$('f_name').value)"><img id="f_photo" alt="" hidden><div id="f_nophoto">ยังไม่มีรูป</div></div>
+    <h3>${id ? 'Edit item' : 'New item'}</h3>
+    ${id ? '' : `<button class="btn purple" style="margin:0 0 14px" onclick="scanIntoForm(0)">📷 Scan barcode / QR to fill in</button>`}
+    <label class="field"><span>Name <span id="lookupMsg" style="display:inline"></span></span><input id="f_name" value="${esc(it.name)}" placeholder="e.g. Eggs" autocomplete="off"></label>
+    <label class="field"><span>Also called (optional) <small style="color:var(--muted)">matches meal-plan ingredients</small></span><input id="f_tags" value="${esc((it.tags || []).join(', '))}" placeholder="e.g. eggs (or several: eggs, ไข่)" autocomplete="off"></label>
+    <div class="field"><span>📷 Product photo <small style="color:var(--muted)">so you buy the right one${SYNC.hid ? ' · shared with your household' : ''}</small></span>
+      <div class="photobox" onclick="if($('f_photo').src&&!$('f_photo').hidden)viewPhotoSrc($('f_photo').src,$('f_name').value)"><img id="f_photo" alt="" hidden><div id="f_nophoto">No photo yet</div></div>
       <div class="actions" style="margin-top:8px">
-        <label class="btn purple" style="margin:0">📷 ถ่าย / เลือกรูป<input type="file" accept="image/*" hidden onchange="pickPhoto(this)"></label>
-        <button type="button" class="btn ghost" id="f_photo_del" onclick="removePhoto()">🗑️ ลบรูป</button>
+        <label class="btn purple" style="margin:0">📷 Add photo<input type="file" accept="image/*" hidden onchange="pickPhoto(this)"></label>
+        <button type="button" class="btn ghost" id="f_photo_del" onclick="removePhoto()">🗑️ Remove photo</button>
       </div>
       <div id="f_photo_msg" class="hint" style="margin:6px 0 0"></div>
     </div>
-    <div class="field"><span>หมวด</span>
+    <div class="field"><span>Category</span>
       <div class="seg" style="margin:0" id="f_kind" data-kind="${isMisc(it) ? 'misc' : 'stock'}">
-        <button type="button" class="${isMisc(it) ? '' : 'on'}" onclick="pickKind('stock')">📦 สต็อก</button>
-        <button type="button" class="${isMisc(it) ? 'on' : ''}" onclick="pickKind('misc')">🧺 เบ็ดเตล็ด</button></div></div>
+        <button type="button" class="${isMisc(it) ? '' : 'on'}" onclick="pickKind('stock')">📦 Stock</button>
+        <button type="button" class="${isMisc(it) ? 'on' : ''}" onclick="pickKind('misc')">🧺 Misc</button></div></div>
     <div class="grid2 stockonly" ${isMisc(it) ? 'hidden' : ''}>
-      <label class="field"><span>จำนวนที่มี</span><input id="f_amount" type="number" inputmode="decimal" value="${it.amount}"></label>
-      <label class="field"><span>จำนวนขั้นต่ำ</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
+      <label class="field"><span>Amount on hand</span><input id="f_amount" type="number" inputmode="decimal" value="${it.amount}"></label>
+      <label class="field"><span>Minimum</span><input id="f_min" type="number" inputmode="decimal" value="${it.minAmount}"></label>
     </div>
     <div class="grid2">
-      <label class="field"><span>ราคา/หน่วย (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${it.price ? fromBase(it.price) : ''}"></label>
-      <label class="field"><span>หน่วย</span><select id="f_unit">${opts(units, it.unit)}</select></label>
+      <label class="field"><span>Price/unit (${SYM[currency]})</span><input id="f_price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${it.price ? fromBase(it.price) : ''}"></label>
+      <label class="field"><span>Unit</span><select id="f_unit">${opts(units, it.unit)}</select></label>
     </div>
-    <label class="field"><span>ร้านค้า</span><select id="f_store">${opts(stores, it.store)}</select></label>
-    <div class="field life"><span>⏰ เตือนก่อนหมด</span>
-      <div class="chips" style="margin:0 0 8px">${[[0, 'ไม่เตือน'], [7, '1 สัปดาห์'], [14, '2 สัปดาห์'], [30, '1 เดือน'], [60, '2 เดือน'], [90, '3 เดือน']]
+    <label class="field"><span>Store</span><select id="f_store">${opts(stores, it.store)}</select></label>
+    <div class="field life"><span>⏰ Remind before it runs out</span>
+      <div class="chips" style="margin:0 0 8px">${[[0, 'Off'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [60, '2 months'], [90, '3 months']]
         .map(([d, l]) => `<button type="button" class="chip ${(+it.lifeDays || 0) === d ? 'on' : ''}" onclick="pickLife(${d})">${l}</button>`).join('')}</div>
       <div class="grid2">
-        <label class="field" style="margin:0"><span>ใช้ได้ประมาณ (วัน หลังซื้อ)</span><input id="f_life" type="number" inputmode="numeric" min="0" value="${+it.lifeDays || ''}" placeholder="ไม่เตือน" oninput="lifeHint()"></label>
-        <label class="field" style="margin:0"><span>เตือนก่อน (วัน)</span><input id="f_remind" type="number" inputmode="numeric" min="0" value="${it.remindDays ?? (it.lifeDays ? defaultRemind(it.lifeDays) : 7)}" oninput="lifeHint()"></label>
+        <label class="field" style="margin:0"><span>Lasts about (days after buying)</span><input id="f_life" type="number" inputmode="numeric" min="0" value="${+it.lifeDays || ''}" placeholder="Off" oninput="lifeHint()"></label>
+        <label class="field" style="margin:0"><span>Remind (days before)</span><input id="f_remind" type="number" inputmode="numeric" min="0" value="${it.remindDays ?? (it.lifeDays ? defaultRemind(it.lifeDays) : 7)}" oninput="lifeHint()"></label>
       </div>
-      <label class="field" style="margin:10px 0 0"><span>ซื้อล่าสุดเมื่อ</span><input id="f_bought" type="date" value="${dateInput(it.boughtAt || Date.now())}" onchange="lifeHint()"></label>
+      <label class="field" style="margin:10px 0 0"><span>Last bought</span><input id="f_bought" type="date" value="${dateInput(it.boughtAt || Date.now())}" onchange="lifeHint()"></label>
       <div id="lifeHint" class="hint" style="margin:8px 0 0"></div>
     </div>
     <div class="field"><span>Barcode / QR</span>
-      <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="ไม่บังคับ" inputmode="numeric" autocomplete="off">
-        <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="สแกน">📷</button></div></div>
-    <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 บันทึก' : '➕ เพิ่มรายการ'}</button>
-    ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ ลบรายการนี้</button>` : ''}`);
+      <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="Optional" inputmode="numeric" autocomplete="off">
+        <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="Scan">📷</button></div></div>
+    <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 Save' : '➕ Add item'}</button>
+    ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ Delete this item</button>` : ''}`);
   lifeHint();
   showFormPhoto(id);
 }
@@ -650,9 +657,9 @@ function formBoughtAt() {
 function lifeHint() {
   const life = parseInt($('f_life').value) || 0, rem = remindFor(life, Math.max(0, parseInt($('f_remind').value) || 0));
   document.querySelectorAll('.life .chips .chip').forEach(c => c.classList.toggle('on', c.getAttribute('onclick') === `pickLife(${life})`));
-  if (!life) { $('lifeHint').textContent = 'ไม่ได้ตั้งเตือน'; return; }
+  if (!life) { $('lifeHint').textContent = 'No reminder set'; return; }
   const due = formBoughtAt() + life * DAY;
-  $('lifeHint').innerHTML = `จะเตือนวันที่ <b>${fmtDay(due - rem * DAY)}</b> · น่าจะหมดประมาณ <b>${fmtDay(due)}</b>`;
+  $('lifeHint').innerHTML = `Reminder on <b>${fmtDay(due - rem * DAY)}</b> · likely runs out around <b>${fmtDay(due)}</b>`;
 }
 
 function pickKind(k) {
@@ -683,9 +690,9 @@ function readItemForm() {
 function saveItem(id) {
   const data = readItemForm();
   const name = data.name;
-  if (!name) { toast('กรุณาใส่ชื่อรายการ'); return; }
+  if (!name) { toast('Please enter a name'); return; }
   const dup = data.barcode && items.find(x => x.barcode === data.barcode && x.id !== id);
-  if (dup) { toast(`บาร์โค้ดนี้ผูกกับ "${dup.name}" อยู่แล้ว`); return; }
+  if (dup) { toast(`This barcode already belongs to "${dup.name}"`); return; }
   let it;
   const old = id && items.find(x => x.id === id);
   if (old && dateInput(old.boughtAt || 0) !== dateInput(data.boughtAt)) data.snoozeUntil = 0;
@@ -694,12 +701,12 @@ function saveItem(id) {
   applyPhotoDraft(it);
   if (syncing()) KSync.putItem(SYNC.hid, it);
   save(); closeSheet(); render();
-  toast(id ? 'บันทึกแล้ว' : `เพิ่ม "${name}" แล้ว`);
+  toast(id ? 'Saved' : `Added "${name}"`);
 }
 
 function deleteItem(id) {
   const it = items.find(x => x.id === id);
-  if (!confirm(`ลบ "${it.name}" ?`)) return;
+  if (!confirm(`Delete "${it.name}"?`)) return;
   items = items.filter(x => x.id !== id); delete picked[id];
   if (syncing()) KSync.deleteItem(SYNC.hid, id);
   if (it.photoV) { pdel(id); delete photoMem[id]; if (syncing()) KSync.deletePhoto(SYNC.hid, id); }
@@ -709,24 +716,24 @@ function deleteItem(id) {
 // ---------- Shopping list ----------
 function shoppingText() {
   const low = lowItems();
-  if (!low.length) return 'ไม่มีของที่ต้องซื้อ ✅';
-  let t = '🛒 รายการของที่ต้องซื้อ\n━━━━━━━━━━━━━━━━━━━━\n\n';
-  low.forEach((i, n) => { t += `${n + 1}. ${i.name} จำนวน ${need(i)} ${i.unit} ราคา: ${money(need(i) * i.price)} (${i.store})\n`; });
-  t += `\n━━━━━━━━━━━━━━━━━━━━\n💰 ยอดรวม: ${money(low.reduce((s, i) => s + need(i) * i.price, 0))}`;
+  if (!low.length) return 'Nothing to buy ✅';
+  let t = '🛒 Shopping list\n━━━━━━━━━━━━━━━━━━━━\n\n';
+  low.forEach((i, n) => { t += `${n + 1}. ${i.name} Qty ${need(i)} ${i.unit} Price: ${money(need(i) * i.price)} (${i.store})\n`; });
+  t += `\n━━━━━━━━━━━━━━━━━━━━\n💰 Total: ${money(low.reduce((s, i) => s + need(i) * i.price, 0))}`;
   return t;
 }
 
 function remindBanner() {
   const n = reminderItems().length;
-  return n ? `<button class="remind-banner" onclick="openReminders(false)">⏰ ${n} รายการใกล้หมด / ควรเช็ก <span>ดู ›</span></button>` : '';
+  return n ? `<button class="remind-banner" onclick="openReminders(false)">⏰ ${n} item${n === 1 ? '' : 's'} running low / worth checking <span>View ›</span></button>` : '';
 }
 
 function viewShopping() {
   const low = lowItems();
-  if (!low.length) return `${remindBanner()}<div class="empty big"><span>✅</span><br>ของครบทุกอย่าง!</div>
-    <div class="hint" style="text-align:center">ของที่หมดหรือเหลือน้อยกว่าขั้นต่ำจะมาอยู่ที่นี่เอง<br>หรือไปที่ 📦 คลังของ แล้วปัดรายการไปทางซ้าย › ต้องซื้อ</div>
-    <button class="btn blue" onclick="setTab('inventory')">📦 ไปที่คลังของ</button>
-    <button class="btn green" onclick="openRecordSheet()">🧾 บันทึกการช้อปอื่นๆ</button>`;
+  if (!low.length) return `${remindBanner()}<div class="empty big"><span>✅</span><br>You have everything!</div>
+    <div class="hint" style="text-align:center">Items that run out or drop below their minimum show up here<br>or go to 📦 Pantry and swipe an item left › To buy</div>
+    <button class="btn blue" onclick="setTab('inventory')">📦 Go to Pantry</button>
+    <button class="btn green" onclick="openRecordSheet()">🧾 Record another shopping trip</button>`;
   const total = low.reduce((s, i) => s + need(i) * i.price, 0);
   const done = low.filter(i => picked[i.id]).length;
   const rem = reminderItems().length;
@@ -735,26 +742,26 @@ function viewShopping() {
   let n = 0;
   return `${remindBanner()}
     <div class="stats">
-      <div class="stat o"><small>ยอดประมาณการ</small><b>${money(total)}</b></div>
-      <div class="stat g"><small>หยิบแล้ว</small><b>${done} / ${low.length}</b></div>
+      <div class="stat o"><small>Estimated total</small><b>${money(total)}</b></div>
+      <div class="stat g"><small>In cart</small><b>${done} / ${low.length}</b></div>
     </div>
-    <button class="btn purple" style="margin:0 0 8px" onclick="openScanner('shop')">📷 สแกนของที่หยิบ</button>
-    <div class="hint">แตะรายการ หรือสแกนบาร์โค้ด เพื่อติ๊กว่าหยิบใส่ตะกร้าแล้ว</div>
+    <button class="btn purple" style="margin:0 0 8px" onclick="openScanner('shop')">📷 Scan what you picked</button>
+    <div class="hint">Tap an item or scan its barcode to tick it as in your cart</div>
     ${Object.entries(byStore).map(([store, list]) => `
       <div class="store-h">🏪 ${esc(store)}</div>
       ${list.map(i => `<div class="row shop ${picked[i.id] ? 'done' : ''}" onclick="togglePick(${i.id})">
         <span class="check">${picked[i.id] ? '✓' : ''}</span>
         ${thumbHTML(i)}
         <div class="row-main"><div class="name"><span class="idx">${++n}.</span>${esc(i.name)}</div>
-          <div class="meta">ซื้อ ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
+          <div class="meta">Buy ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
         <div class="price">${money(need(i) * i.price)}</div>
       </div>`).join('')}`).join('')}
     ${showShareBtns ? `<div class="actions">
-      <button class="btn blue" onclick="copyText()">📋 คัดลอก</button>
-      ${navigator.share ? `<button class="btn purple" onclick="shareText()">📤 แชร์</button>` : ''}
+      <button class="btn blue" onclick="copyText()">📋 Copy</button>
+      ${navigator.share ? `<button class="btn purple" onclick="shareText()">📤 Share</button>` : ''}
     </div>` : ''}
-    <button class="btn green" onclick="openRecordSheet()">✅ บันทึกการช้อป${done ? ` (${done})` : ''}</button>
-    <details><summary>ดูข้อความสำหรับส่ง</summary><pre>${esc(shoppingText())}</pre></details>`;
+    <button class="btn green" onclick="openRecordSheet()">✅ Record shopping${done ? ` (${done})` : ''}</button>
+    <details><summary>See the text to send</summary><pre>${esc(shoppingText())}</pre></details>`;
 }
 
 function togglePick(id) { setPick(id, !picked[id]); render(); }
@@ -769,7 +776,7 @@ async function copyText() {
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 99999);
     document.execCommand('copy'); ta.remove();
   }
-  toast('คัดลอกแล้ว ✅ วางใน LINE / Messenger ได้เลย');
+  toast('Copied ✅ Paste it in Messages, WhatsApp, LINE…');
 }
 
 async function shareText() {
@@ -780,20 +787,20 @@ async function shareText() {
 function openRecordSheet() {
   const sorted = [...items].sort((a, b) =>
     (picked[b.id] ? 1 : 0) - (picked[a.id] ? 1 : 0) || (b.amount < b.minAmount) - (a.amount < a.minAmount));
-  if (!sorted.length) { toast('ยังไม่มีรายการของ'); return; }
+  if (!sorted.length) { toast('No items yet'); return; }
   openSheet(`
-    <h3>🧾 บันทึกการช้อป</h3>
-    <div class="hint">ติ๊กของที่ซื้อ แล้วใส่จำนวนและราคาจริง ระบบจะเพิ่มของเข้าคลังและบันทึกค่าใช้จ่ายให้</div>
-    <label class="field"><span>วันที่</span><input type="date" id="r_date" value="${todayStr()}"></label>
+    <h3>🧾 Record shopping</h3>
+    <div class="hint">Tick what you bought and enter the real amount and price. Your pantry and spending are updated for you</div>
+    <label class="field"><span>Date</span><input type="date" id="r_date" value="${todayStr()}"></label>
     ${sorted.map(i => `<div class="rec ${picked[i.id] ? 'on' : ''}" id="rec_${i.id}">
       <label class="rec-top"><input type="checkbox" ${picked[i.id] ? 'checked' : ''} onchange="recToggle(${i.id},this.checked)">
         <span class="name">${esc(i.name)}</span></label>
       <div class="rec-inputs">
-        <label><span>จำนวน (${esc(i.unit)})</span><input type="number" inputmode="decimal" id="rq_${i.id}" value="${need(i) || 1}" oninput="recTotal()"></label>
-        <label><span>ราคา/หน่วย (${SYM[currency]})</span><input type="number" inputmode="decimal" step="0.01" id="rp_${i.id}" value="${fromBase(i.price)}" oninput="recTotal()"></label>
+        <label><span>Qty (${esc(i.unit)})</span><input type="number" inputmode="decimal" id="rq_${i.id}" value="${need(i) || 1}" oninput="recTotal()"></label>
+        <label><span>Price/unit (${SYM[currency]})</span><input type="number" inputmode="decimal" step="0.01" id="rp_${i.id}" value="${fromBase(i.price)}" oninput="recTotal()"></label>
       </div></div>`).join('')}
-    <div class="rec-sum"><span>รวม</span><b id="r_total"></b></div>
-    <button class="btn green" onclick="saveRecord()">✅ บันทึก</button>`);
+    <div class="rec-sum"><span>Total</span><b id="r_total"></b></div>
+    <button class="btn green" onclick="saveRecord()">✅ Save</button>`);
   recTotal();
 }
 
@@ -829,7 +836,7 @@ function saveRecord() {
     bought.push({ name: i.name, quantity: qty, unit: i.unit, price, store: i.store, kind: isMisc(i) ? 'misc' : 'stock' });
     total += price * qty;
   });
-  if (!bought.length) { toast('กรุณาเลือกของที่ซื้อ'); return; }
+  if (!bought.length) { toast('Please tick what you bought'); return; }
   const d = $('r_date').value;
   const date = !d || d === todayStr() ? new Date() : new Date(d + 'T12:00:00');
   const rec = { id: Date.now(), date: date.toISOString(), items: bought, total, by: syncing() ? KSync.currentEmail() : '' };
@@ -840,7 +847,7 @@ function saveRecord() {
   }
   picked = {};
   save(); closeSheet(); render();
-  toast(`บันทึกแล้ว ${money(total)}`);
+  toast(`Saved ${money(total)}`);
 }
 
 // ---------- Expenses ----------
@@ -871,54 +878,54 @@ function viewExpense() {
   const months = [];
   for (let k = 5; k >= 0; k--) {
     const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    months.push({ label: d.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }), v: sumOf(monthRecords(d.getFullYear(), d.getMonth())) });
+    months.push({ label: d.toLocaleDateString('en-CA', { month: 'short', year: '2-digit' }), v: sumOf(monthRecords(d.getFullYear(), d.getMonth())) });
   }
   const max = Math.max(...months.map(m => m.v), 0);
 
   return `
-    <div class="hint" style="font-size:15px;color:#e2e8f0;font-weight:600">${now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })}</div>
+    <div class="hint" style="font-size:15px;color:#e2e8f0;font-weight:600">${now.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })}</div>
     <div class="stats">
-      <div class="stat b full"><small>💰 ยอดรวมเดือนนี้</small><b style="font-size:28px">${money(cur)}</b></div>
-      <div class="stat g"><small>🛒 จำนวนครั้ง</small><b>${thisM.length} ครั้ง</b></div>
-      <div class="stat p"><small>📈 เฉลี่ยต่อครั้ง</small><b>${money(avg)}</b></div>
+      <div class="stat b full"><small>💰 This month</small><b style="font-size:28px">${money(cur)}</b></div>
+      <div class="stat g"><small>🛒 Trips</small><b>${thisM.length}</b></div>
+      <div class="stat p"><small>📈 Avg per trip</small><b>${money(avg)}</b></div>
     </div>
 
-    <div class="panel"><h3>📊 เทียบเดือนที่แล้ว</h3>
-      <div class="line"><span>เดือนที่แล้ว</span><b>${money(last)}</b></div>
-      ${pct === null ? '' : `<div class="line"><span>เปลี่ยนแปลง</span><span class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}%</span></div>`}
+    <div class="panel"><h3>📊 vs last month</h3>
+      <div class="line"><span>Last month</span><b>${money(last)}</b></div>
+      ${pct === null ? '' : `<div class="line"><span>Change</span><span class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}%</span></div>`}
     </div>
 
-    <div class="panel"><h3>📈 6 เดือนล่าสุด</h3>
+    <div class="panel"><h3>📈 Last 6 months</h3>
       ${months.map(m => `<div class="line"><span>${m.label}</span><b>${money(m.v)}</b></div>
         <div class="bar"><i style="width:${max ? m.v / max * 100 : 0}%"></i></div>`).join('')}
     </div>
 
-    ${kindSum.misc > 0 ? `<div class="panel"><h3>🗂️ แยกตามหมวด (เดือนนี้)</h3>
-      <div class="line"><span>📦 สต็อก</span><b>${money(kindSum.stock)}</b></div>
-      <div class="line"><span>🧺 เบ็ดเตล็ด</span><b>${money(kindSum.misc)}</b></div></div>` : ''}
+    ${kindSum.misc > 0 ? `<div class="panel"><h3>🗂️ By category (this month)</h3>
+      <div class="line"><span>📦 Stock</span><b>${money(kindSum.stock)}</b></div>
+      <div class="line"><span>🧺 Misc</span><b>${money(kindSum.misc)}</b></div></div>` : ''}
 
-    ${Object.keys(storeSum).length ? `<div class="panel"><h3>🏪 แยกตามร้าน (เดือนนี้)</h3>
+    ${Object.keys(storeSum).length ? `<div class="panel"><h3>🏪 By store (this month)</h3>
       ${Object.entries(storeSum).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="line"><span>${esc(s)}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
 
-    ${top.length ? `<div class="panel"><h3>🏆 ซื้อบ่อยที่สุด (เดือนนี้)</h3>
-      ${top.map(([name, c], k) => `<div class="line"><span>${k + 1}. ${esc(name)}</span><b>${c} ครั้ง</b></div>`).join('')}</div>` : ''}
+    ${top.length ? `<div class="panel"><h3>🏆 Bought most often (this month)</h3>
+      ${top.map(([name, c], k) => `<div class="line"><span>${k + 1}. ${esc(name)}</span><b>${c}×</b></div>`).join('')}</div>` : ''}
 
-    <div class="panel"><h3>📝 ประวัติการช้อป</h3>
+    <div class="panel"><h3>📝 Shopping history</h3>
       ${shopHistory.length ? shopHistory.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).map(r => `
         <div class="hist">
           <div class="hist-top">
-            <div><div class="name" style="font-size:15px">${new Date(r.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}</div>
-              <div class="meta">${r.items.length} รายการ</div></div>
+            <div><div class="name" style="font-size:15px">${new Date(r.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: '2-digit' })}</div>
+              <div class="meta">${r.items.length} item${r.items.length === 1 ? '' : 's'}</div></div>
             <div style="display:flex;align-items:center;gap:4px"><span class="price" style="color:#4ade80">${money(r.total)}</span>
-              <button class="icon-btn" onclick="deleteRecord(${r.id})" aria-label="ลบ">🗑️</button></div>
+              <button class="icon-btn" onclick="deleteRecord(${r.id})" aria-label="Delete">🗑️</button></div>
           </div>
           <div class="meta" style="margin-top:6px">${r.items.map(it => `${esc(it.name)} ${it.quantity} ${esc(it.unit)}`).join(', ')}</div>
-        </div>`).join('') : '<div class="empty" style="padding:20px">ยังไม่มีประวัติ<br>กด "บันทึกการช้อป" ในแท็บต้องซื้อ</div>'}
+        </div>`).join('') : '<div class="empty" style="padding:20px">No history yet<br>Tap "Record shopping" on the To Buy tab</div>'}
     </div>`;
 }
 
 function deleteRecord(id) {
-  if (!confirm('ลบประวัตินี้? (จำนวนของในคลังจะไม่ถูกเปลี่ยน)')) return;
+  if (!confirm('Delete this record? (Pantry amounts won\'t change)')) return;
   shopHistory = shopHistory.filter(r => r.id !== id);
   if (syncing()) KSync.deleteRecord(SYNC.hid, id);
   save(); render();
@@ -933,63 +940,63 @@ function setShareBtns(on) {
 
 function viewSettings() {
   return syncPanelHTML() + `
-    <div class="panel"><h3>🛒 หน้าต้องซื้อ</h3>
-      <label class="switchrow"><span>แสดงปุ่ม 📋 คัดลอก และ 📤 แชร์<small>ตั้งค่าเฉพาะเครื่องนี้</small></span>
+    <div class="panel"><h3>🛒 To Buy page</h3>
+      <label class="switchrow"><span>Show 📋 Copy and 📤 Share buttons<small>This device only</small></span>
         <input type="checkbox" ${showShareBtns ? 'checked' : ''} onchange="setShareBtns(this.checked)"><i></i></label>
     </div>
-    <div class="panel"><h3>🍱 อาหารลูก</h3>
-      <label class="switchrow"><span>แสดงแท็บอาหารลูก<small>วางแผนมื้อเช้าและกล่องข้าว · ตั้งค่าเฉพาะเครื่องนี้</small></span>
+    <div class="panel"><h3>🍱 Kid Meals</h3>
+      <label class="switchrow"><span>Show Kid Meals tab<small>Plan breakfasts and lunchboxes · this device only</small></span>
         <input type="checkbox" ${kfTabVisible() ? 'checked' : ''} onchange="localStorage.setItem('kfShowTab',this.checked?'1':'0');render()"><i></i></label>
     </div>
-    <div class="panel"><h3>🏪 ร้านค้า</h3>
-      <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
-      <div class="add-line"><input id="newStore" placeholder="เพิ่มร้านใหม่ เช่น T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
-        <button class="btn green" onclick="addTo('stores','newStore')">เพิ่ม</button></div>
+    <div class="panel"><h3>🏪 Stores</h3>
+      <div class="tags">${stores.map((s, k) => `<span class="tagx">${esc(s)}<button onclick="removeFrom('stores',${k})" aria-label="Delete">✕</button></span>`).join('')}</div>
+      <div class="add-line"><input id="newStore" placeholder="Add a store, e.g. T&T" onkeydown="if(event.key==='Enter')addTo('stores','newStore')">
+        <button class="btn green" onclick="addTo('stores','newStore')">Add</button></div>
     </div>
-    <div class="panel"><h3>📏 หน่วย</h3>
-      <div class="tags">${units.map((u, k) => `<span class="tagx">${esc(u)}<button onclick="removeFrom('units',${k})" aria-label="ลบ">✕</button></span>`).join('')}</div>
-      <div class="add-line"><input id="newUnit" placeholder="เพิ่มหน่วยใหม่ เช่น โหล" onkeydown="if(event.key==='Enter')addTo('units','newUnit')">
-        <button class="btn green" onclick="addTo('units','newUnit')">เพิ่ม</button></div>
+    <div class="panel"><h3>📏 Units</h3>
+      <div class="tags">${units.map((u, k) => `<span class="tagx">${esc(u)}<button onclick="removeFrom('units',${k})" aria-label="Delete">✕</button></span>`).join('')}</div>
+      <div class="add-line"><input id="newUnit" placeholder="Add a unit, e.g. jar" onkeydown="if(event.key==='Enter')addTo('units','newUnit')">
+        <button class="btn green" onclick="addTo('units','newUnit')">Add</button></div>
     </div>
-    <div class="panel"><h3>💾 สำรองข้อมูล</h3>
-      <div class="hint">Export จะรวมทุกอย่าง: รายการของ ร้าน หน่วย ประวัติค่าใช้จ่าย และข้อมูลอาหารลูก บน iPhone เลือก "Save to Files" เพื่อเก็บใน iCloud Drive</div>
+    <div class="panel"><h3>💾 Backup</h3>
+      <div class="hint">Export includes everything: items, stores, units, spending history and Kid Meals data. On iPhone choose "Save to Files" to keep it in iCloud Drive</div>
       <div class="actions">
         <button class="btn green" onclick="exportData()">⬇️ Export</button>
         <label class="btn purple" style="margin:0">⬆️ Import<input type="file" accept=".json,application/json" onchange="importData(event)" hidden></label>
       </div>
     </div>
-    <div class="panel"><h3>📖 คู่มือ</h3>
-      <a class="btn blue" style="text-decoration:none" href="User-Manual.html">📖 เปิดคู่มือการใช้งาน</a>
+    <div class="panel"><h3>📖 Manual</h3>
+      <a class="btn blue" style="text-decoration:none" href="User-Manual.html">📖 Open the user manual</a>
     </div>
-    <div class="panel"><h3>ℹ️ เวอร์ชันแอป</h3>
-      <div class="line"><span>เวอร์ชันที่ใช้อยู่</span><b>v${APP_VERSION}</b></div>
-      <div class="line"><span>อัปเดตเมื่อ</span><b>${APP_DATE}</b></div>
-      <div class="line"><span>ล่าสุดบน GitHub</span><b id="remoteVer">–</b></div>
-      <button class="btn blue" onclick="checkUpdate(true)">🔄 ตรวจสอบอัปเดต</button>
-      <button class="btn ghost" onclick="forceRefresh()">♻️ ล้างแคชและโหลดใหม่</button>
-      <div class="hint" style="margin-top:8px">ตัวสแกน: ${scanDiag()}</div>
-      <div class="hint" style="margin-top:8px">ล้างแคชจะไม่ลบข้อมูลของ (รายการ ประวัติ ร้าน หน่วย ยังอยู่ครบ)</div>
+    <div class="panel"><h3>ℹ️ App version</h3>
+      <div class="line"><span>Installed</span><b>v${APP_VERSION}</b></div>
+      <div class="line"><span>Updated</span><b>${APP_DATE}</b></div>
+      <div class="line"><span>Latest on GitHub</span><b id="remoteVer">–</b></div>
+      <button class="btn blue" onclick="checkUpdate(true)">🔄 Check for updates</button>
+      <button class="btn ghost" onclick="forceRefresh()">♻️ Clear cache and reload</button>
+      <div class="hint" style="margin-top:8px">Scanner: ${scanDiag()}</div>
+      <div class="hint" style="margin-top:8px">Clearing the cache does not delete your data (items, history, stores and units stay)</div>
     </div>
-    <div class="hint" style="text-align:center">อัตราแลกเปลี่ยนคงที่: 1 CAD ≈ ${(1 / RATES.CAD).toFixed(2)} ฿ · 1 USD ≈ ${(1 / RATES.USD).toFixed(2)} ฿</div>`;
+    <div class="hint" style="text-align:center">Fixed exchange rates: 1 CAD ≈ ${(1 / RATES.CAD).toFixed(2)} ฿ · 1 USD ≈ ${(1 / RATES.USD).toFixed(2)} ฿</div>`;
 }
 
 const lists = { get stores() { return stores; }, get units() { return units; } };
 function addTo(which, inputId) {
   const v = $(inputId).value.trim();
   if (!v) return;
-  if (lists[which].includes(v)) { toast('มีอยู่แล้ว'); return; }
+  if (lists[which].includes(v)) { toast('Already in the list'); return; }
   lists[which].push(v); syncMeta(); save(); render();
 }
 function removeFrom(which, k) {
-  if (lists[which].length <= 1) { toast('ต้องมีอย่างน้อย 1 รายการ'); return; }
-  if (!confirm(`ลบ "${lists[which][k]}" ?`)) return;
+  if (lists[which].length <= 1) { toast('Keep at least one'); return; }
+  if (!confirm(`Delete "${lists[which][k]}"?`)) return;
   lists[which].splice(k, 1); syncMeta(); save(); render();
 }
 
 async function exportData() {
   let photos;
   const withPhoto = items.filter(i => i.photoV);
-  if (withPhoto.length && confirm(`รวมรูปสินค้า ${withPhoto.length} รูปในไฟล์สำรองด้วยไหม?\n(ไฟล์จะใหญ่ขึ้น ~${Math.ceil(withPhoto.length * 60 / 1024 * 10) / 10} MB)`)) {
+  if (withPhoto.length && confirm(`Include ${withPhoto.length} product photo${withPhoto.length === 1 ? '' : 's'} in the backup?\n(The file gets bigger, ~${Math.ceil(withPhoto.length * 60 / 1024 * 10) / 10} MB)`)) {
     photos = {};
     for (const i of withPhoto) { const rec = await photoRecord(i); if (rec) photos[i.id] = rec.data; }
   }
@@ -1012,7 +1019,7 @@ function importData(ev) {
   r.onload = e => {
     try {
       const d = JSON.parse(e.target.result);
-      if (syncing() && !confirm('กำลัง Sync กับครอบครัวอยู่\nข้อมูลของทั้งบ้านจะถูกแทนที่ด้วยไฟล์นี้ (ทุกคนจะเห็นเหมือนกัน)\nทำต่อไหม?')) return;
+      if (syncing() && !confirm('You are syncing with your household.\nEveryone\'s data will be replaced by this file (all members will see it).\nContinue?')) return;
       const before = { items: [...items], history: [...shopHistory] };
       if (Array.isArray(d)) items = d;               // old format: items only
       else {
@@ -1026,7 +1033,7 @@ function importData(ev) {
           if (kfLive()) KSync.putKidFoodMany(SYNC.hid, Object.entries(KF.docs)).catch(() => {});
         }
       }
-      items.forEach(i => { i.unit = i.unit || 'ชิ้น'; i.store = i.store || stores[0]; });
+      items.forEach(i => { i.unit = i.unit || 'pc'; i.store = i.store || stores[0]; });
       if (d.photos && typeof d.photos === 'object') Object.entries(d.photos).forEach(([pid, data]) => {
         const it = items.find(i => String(i.id) === String(pid)); if (!it || typeof data !== 'string') return;
         it.photoV = it.photoV || Date.now();
@@ -1035,9 +1042,9 @@ function importData(ev) {
       });
       picked = {};
       if (syncing()) KSync.replaceAll(SYNC.hid, { items, history: shopHistory, stores, units }, before)
-        .catch(() => toast('ส่งข้อมูลขึ้นคลาวด์ไม่สำเร็จ'));
-      save(); render(); toast('นำเข้าข้อมูลแล้ว ✅');
-    } catch (err) { alert('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์'); }
+        .catch(() => toast('Could not upload to the cloud'));
+      save(); render(); toast('Data imported ✅');
+    } catch (err) { alert('Could not read the file. Please check it.'); }
   };
   r.readAsText(f);
 }
@@ -1048,16 +1055,16 @@ let scanner = null, scanMode = 'add', scanBusy = false, formDraft = null;
 
 function openScanner(mode) {
   scanMode = mode; scanBusy = false;
-  const title = { add: '📷 สแกนเพื่อเพิ่มของ', shop: '📷 สแกนของที่หยิบ', form: '📷 สแกน Barcode / QR' }[mode];
+  const title = { add: '📷 Scan to add', shop: '📷 Scan what you picked', form: '📷 Scan barcode / QR' }[mode];
   openSheet(`
     <h3>${title}</h3>
-    <div id="reader"><div class="reader-msg">กำลังเปิดกล้อง...</div></div>
-    <div class="hint" style="text-align:center;margin-top:10px">เล็งให้บาร์โค้ดหรือ QR อยู่ในกรอบ ห่างประมาณ 10–20 ซม.</div>
-    <label class="btn purple" style="margin:0 0 10px">📸 ถ่ายรูปบาร์โค้ดแทน
+    <div id="reader"><div class="reader-msg">Opening camera...</div></div>
+    <div class="hint" style="text-align:center;margin-top:10px">Fit the barcode or QR in the frame, about 10–20 cm (4–8 in) away</div>
+    <label class="btn purple" style="margin:0 0 10px">📸 Take a photo of the barcode instead
       <input type="file" accept="image/*" capture="environment" hidden onchange="scanPhoto(this)"></label>
-    <div class="add-line"><input id="manualCode" inputmode="numeric" placeholder="หรือพิมพ์เลขบาร์โค้ด" onkeydown="if(event.key==='Enter')handleCode(this.value)">
-      <button class="btn blue" onclick="handleCode($('manualCode').value)">ตกลง</button></div>
-    <button class="btn ghost" onclick="${mode === 'form' ? 'backToForm()' : 'closeSheet()'}">ยกเลิก</button>`);
+    <div class="add-line"><input id="manualCode" inputmode="numeric" placeholder="or type the barcode number" onkeydown="if(event.key==='Enter')handleCode(this.value)">
+      <button class="btn blue" onclick="handleCode($('manualCode').value)">OK</button></div>
+    <button class="btn ghost" onclick="${mode === 'form' ? 'backToForm()' : 'closeSheet()'}">Cancel</button>`);
   startCamera();
 }
 
@@ -1114,18 +1121,18 @@ function scanDiag() {
   const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.');
   return [`https: ${window.isSecureContext ? '✓' : '✗'}`,
     `camera API: ${navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? '✓' : '✗'}`,
-    `WebAssembly: ${typeof WebAssembly === 'object' ? (wasmOK ? '✓' : '✗ ใช้ JS แทน') : '✗'}`,
+    `WebAssembly: ${typeof WebAssembly === 'object' ? (wasmOK ? '✓' : '✗ using JS') : '✗'}`,
     `JS decoder: ${jsReader ? '✓' : '✗'}`,
-    `โหมด: ${standalone ? 'แอปบน Home Screen' : 'Safari'}`,
+    `Mode: ${standalone ? 'Home Screen app' : 'Safari'}`,
     ios ? `iOS ${ios}` : ''].filter(Boolean).join(' · ');
 }
 
 let camStream = null, camTimer = null;
 
 async function startCamera() {
-  if (!wasmOK && !jsReader) { camMsg('โหลดตัวสแกนไม่สำเร็จ<br>พิมพ์เลขบาร์โค้ดด้านล่างแทนได้'); return; }
+  if (!wasmOK && !jsReader) { camMsg('Could not load the scanner<br>Type the barcode number below instead'); return; }
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    camMsg(`เครื่องนี้ไม่อนุญาตให้แอปเปิดกล้องสด<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน<br><span style="font-size:11px;opacity:.7">${scanDiag()}</span>`); return;
+    camMsg(`This device doesn\'t allow a live camera here<br>Use 📸 Take a photo of the barcode instead<br><span style="font-size:11px;opacity:.7">${scanDiag()}</span>`); return;
   }
   let timer;
   try {
@@ -1147,10 +1154,10 @@ async function startCamera() {
   } catch (e) {
     clearTimeout(timer);
     const why = String(((e && e.name) || '') + ' ' + ((e && e.message) || e)).trim();
-    let tip = 'ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทนได้เลย';
-    if (/NotAllowed|Permission/i.test(why)) tip = 'แอปไม่ได้รับอนุญาตให้ใช้กล้อง<br>ปิดแอปให้สนิท เปิดใหม่ แล้วกด "อนุญาต" ตอนที่ถาม<br>หรือใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทน';
-    else if (/timeout/i.test(why)) tip = 'กล้องไม่ตอบสนอง<br>ใช้ปุ่ม 📸 ถ่ายรูปบาร์โค้ดแทนได้เลย';
-    camMsg(`เปิดกล้องสดไม่ได้<br>${tip}<br><span style="font-size:11px;opacity:.7">(${esc(why.slice(0, 120))})</span>`);
+    let tip = 'Use 📸 Take a photo of the barcode instead';
+    if (/NotAllowed|Permission/i.test(why)) tip = 'The app is not allowed to use the camera<br>Close the app fully, reopen it and tap "Allow" when asked<br>or use 📸 Take a photo of the barcode instead';
+    else if (/timeout/i.test(why)) tip = 'The camera is not responding<br>Use 📸 Take a photo of the barcode instead';
+    camMsg(`Could not open the live camera<br>${tip}<br><span style="font-size:11px;opacity:.7">(${esc(why.slice(0, 120))})</span>`);
   }
 }
 
@@ -1178,7 +1185,7 @@ async function scanPhoto(input) {
   input.value = '';
   if (!file) return;
   await stopScanner();
-  camMsg('กำลังอ่านบาร์โค้ดจากรูป...');
+  camMsg('Reading the barcode from the photo...');
   try {
     let text = null;
     for (const size of [1400, 2200, 900]) {   // different sizes suit different distances
@@ -1186,9 +1193,9 @@ async function scanPhoto(input) {
       if (text) break;
     }
     if (text) handleCode(text);
-    else camMsg('ไม่พบบาร์โค้ดในรูป<br>ถ่ายให้บาร์โค้ดอยู่กลางภาพ ตรง ไม่เอียง และไม่เบลอ<br>หรือพิมพ์เลขด้านล่าง');
+    else camMsg('No barcode found in the photo<br>Keep the barcode centred, straight and sharp<br>or type the number below');
   } catch (e) {
-    camMsg(`อ่านรูปไม่สำเร็จ<br>ลองถ่ายใหม่ หรือพิมพ์เลขด้านล่าง<br><span style="font-size:11px;opacity:.7">(${esc(String((e && e.message) || e).slice(0, 100))})<br>${scanDiag()}</span>`);
+    camMsg(`Could not read the photo<br>Try again, or type the number below<br><span style="font-size:11px;opacity:.7">(${esc(String((e && e.message) || e).slice(0, 100))})<br>${scanDiag()}</span>`);
   }
 }
 
@@ -1204,7 +1211,7 @@ function imageToCanvas(file, max) {
       URL.revokeObjectURL(url);
       resolve(c);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not open the image')); };
     img.src = url;
   });
 }
@@ -1235,7 +1242,7 @@ async function handleCode(raw) {
     if (found) {
       setPick(found.id, true);
       closeSheet(); render();
-      toast(`✓ หยิบ "${found.name}" แล้ว`);
+      toast(`✓ "${found.name}" in cart`);
     } else {
       showUnknown(code);
     }
@@ -1249,25 +1256,25 @@ async function handleCode(raw) {
 
 function showFound(i, code) {
   openSheet(`
-    <h3>พบในคลังแล้ว</h3>
+    <h3>Already in your pantry</h3>
     <div class="found">
       <div class="name">${esc(i.name)}</div>
-      <div class="meta">มีอยู่ ${i.amount} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}</div>
+      <div class="meta">Have ${i.amount} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}</div>
       <span class="code-pill">${esc(code)}</span>
     </div>
-    <button class="btn green" onclick="quickAdd(${i.id})">➕ เพิ่ม 1 ${esc(i.unit)} เข้าคลัง</button>
-    <button class="btn blue" onclick="openItemSheet(${i.id})">✏️ แก้ไขรายการ</button>
-    <button class="btn ghost" onclick="openScanner('add')">📷 สแกนชิ้นต่อไป</button>`);
+    <button class="btn green" onclick="quickAdd(${i.id})">➕ Add 1 ${esc(i.unit)} to pantry</button>
+    <button class="btn blue" onclick="openItemSheet(${i.id})">✏️ Edit item</button>
+    <button class="btn ghost" onclick="openScanner('add')">📷 Scan the next one</button>`);
 }
 
 let lastCode = '';
 function showUnknown(code) {
   lastCode = code;
   openSheet(`
-    <h3>ยังไม่มีในคลัง</h3>
-    <div class="found"><div class="meta">บาร์โค้ดนี้ยังไม่ได้ผูกกับรายการไหน</div><span class="code-pill">${esc(code)}</span></div>
-    <button class="btn blue" onclick="addFromCode(lastCode)">➕ เพิ่มเป็นรายการใหม่</button>
-    <button class="btn ghost" onclick="openScanner('shop')">📷 สแกนชิ้นอื่น</button>`);
+    <h3>Not in your pantry yet</h3>
+    <div class="found"><div class="meta">This barcode isn't linked to any item yet</div><span class="code-pill">${esc(code)}</span></div>
+    <button class="btn blue" onclick="addFromCode(lastCode)">➕ Add as a new item</button>
+    <button class="btn ghost" onclick="openScanner('shop')">📷 Scan another one</button>`);
 }
 
 function quickAdd(id) {
@@ -1275,7 +1282,7 @@ function quickAdd(id) {
   i.amount = +(i.amount + 1).toFixed(2);
   if (syncing()) KSync.changeAmount(SYNC.hid, id, 1);
   save(); render();
-  toast(`${i.name}: มี ${i.amount} ${i.unit} แล้ว`);
+  toast(`${i.name}: now ${i.amount} ${i.unit}`);
   showFound(i, i.barcode);   // stay here; reopening the camera would re-read the same product
 }
 
@@ -1296,7 +1303,7 @@ function guessName(code) {
 async function lookupName(code) {
   if (!/^\d{8,14}$/.test(code) || !navigator.onLine) return;
   const msg = $('lookupMsg');
-  if (msg) msg.textContent = '· กำลังค้นหาชื่อสินค้า...';
+  if (msg) msg.textContent = '· looking up the product name...';
   try {
     const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_th,product_name_en,brands,quantity,image_front_small_url,image_front_url`, { signal: ctl.signal });
@@ -1306,13 +1313,13 @@ async function lookupName(code) {
     const input = $('f_name');
     const pic = p && (p.image_front_url || p.image_front_small_url);
     if (pic && photoDraft === undefined && $('f_photo') && $('f_photo').hidden && /^https:\/\//.test(pic)) {
-      photoDraftUrl = pic; setFormPhoto(pic, 'รูปจากฐานข้อมูลสินค้า (ต้องมีเน็ตตอนดู) — ถ่ายรูปเองแทนได้');
+      photoDraftUrl = pic; setFormPhoto(pic, 'Photo from the product database (needs internet to view) — you can take your own instead');
     }
     if (nm && input && !input.value.trim() && $('f_code') && $('f_code').value === code) {
       const brand = p.brands ? p.brands.split(',')[0].trim() : '';
       input.value = [nm, brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? brand : '', p.quantity || ''].filter(Boolean).join(' ').slice(0, 80);
-      if ($('lookupMsg')) $('lookupMsg').textContent = '· พบชื่อจากฐานข้อมูล ✓';
-    } else if ($('lookupMsg')) $('lookupMsg').textContent = nm ? '' : '· ไม่พบชื่อ กรอกเองได้เลย';
+      if ($('lookupMsg')) $('lookupMsg').textContent = '· name found in the database ✓';
+    } else if ($('lookupMsg')) $('lookupMsg').textContent = nm ? '' : '· name not found, type it in';
   } catch (e) {
     if ($('lookupMsg')) $('lookupMsg').textContent = '';
   }
@@ -1359,7 +1366,7 @@ async function loadPhoto(i) {
   let rec = await pget(i.id);
   if ((!rec || rec.v !== i.photoV) && syncing()) {
     try { const r = await KSync.getPhoto(SYNC.hid, i.id); if (r && r.data) { rec = { v: r.v || i.photoV, data: r.data }; pput(i.id, rec); } }
-    catch (e) { if (/permission/.test(e.code || '') && !loadPhoto.warned) { loadPhoto.warned = 1; toast('⚠️ อ่านรูปจากคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่'); } }
+    catch (e) { if (/permission/.test(e.code || '') && !loadPhoto.warned) { loadPhoto.warned = 1; toast('⚠️ Cannot read photos from the cloud — publish the new Firestore Rules'); } }
   }
   if (rec) photoMem[i.id] = { v: rec.v, url: rec.data };
   return rec;
@@ -1380,7 +1387,7 @@ async function viewPhoto(id) {
   const i = items.find(x => x.id === id); if (!i) return;
   const rec = await photoRecord(i);
   const src = rec ? rec.data : i.imgUrl;
-  if (src) viewPhotoSrc(src, i.name); else toast('ยังโหลดรูปไม่ได้ (ต้องต่อเน็ตครั้งแรก)');
+  if (src) viewPhotoSrc(src, i.name); else toast('Photo not loaded yet (needs internet the first time)');
 }
 function viewPhotoSrc(src, cap) { $('pview_img').src = src; $('pview_cap').textContent = cap || ''; $('pview').hidden = false; }
 function closePhoto() { $('pview').hidden = true; $('pview_img').removeAttribute('src'); }
@@ -1389,7 +1396,7 @@ function closePhoto() { $('pview').hidden = true; $('pview_img').removeAttribute
 function sendPhoto(id, data, v) {
   return KSync.putPhoto(SYNC.hid, id, data, v).then(() => true, e => {
     const code = (e && (e.code || e.message)) || 'error';
-    toast(/permission/.test(code) ? '⚠️ ส่งรูปขึ้นคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่' : '⚠️ ส่งรูปไม่สำเร็จ: ' + code);
+    toast(/permission/.test(code) ? '⚠️ Cannot upload photos — publish the new Firestore Rules' : '⚠️ Photo upload failed: ' + code);
     console.warn('photo upload failed', e); return false;
   });
 }
@@ -1403,10 +1410,10 @@ async function repairPhotos() {
     if (!rec || rec.v !== i.photoV) continue;          // not ours / older copy
     let cloud;
     try { cloud = await KSync.getPhoto(SYNC.hid, i.id); }
-    catch (e) { if (/permission/.test(e.code || '')) { toast('⚠️ อ่านรูปจากคลาวด์ไม่ได้ — ต้อง Publish Firestore Rules ชุดใหม่'); return; } continue; }
+    catch (e) { if (/permission/.test(e.code || '')) { toast('⚠️ Cannot read photos from the cloud — publish the new Firestore Rules'); return; } continue; }
     if (!cloud || cloud.v !== i.photoV) { if (await sendPhoto(i.id, rec.data, i.photoV)) fixed++; else return; }
   }
-  if (fixed) toast(`☁️ ส่งรูปที่ค้างอยู่ขึ้นคลาวด์แล้ว ${fixed} รูป`);
+  if (fixed) toast(`☁️ Uploaded ${fixed} pending photo${fixed === 1 ? '' : 's'}`);
 }
 
 // ----- in the item form -----
@@ -1418,23 +1425,23 @@ function setFormPhoto(src, msg) {
   $('f_photo_msg').textContent = msg || '';
 }
 async function showFormPhoto(id) {
-  if (photoDraft) return setFormPhoto(photoDraft, 'รูปใหม่ — จะบันทึกเมื่อกด 💾');
-  if (photoDraft === null) return setFormPhoto('', 'จะลบรูปเมื่อกด 💾');
-  if (photoDraftUrl) return setFormPhoto(photoDraftUrl, 'รูปจากฐานข้อมูลสินค้า (ต้องมีเน็ตตอนดู) — ถ่ายรูปเองแทนได้');
+  if (photoDraft) return setFormPhoto(photoDraft, 'New photo — saved when you tap 💾');
+  if (photoDraft === null) return setFormPhoto('', 'Photo will be removed when you tap 💾');
+  if (photoDraftUrl) return setFormPhoto(photoDraftUrl, 'Photo from the product database (needs internet to view) — you can take your own instead');
   const i = id && items.find(x => x.id === id);
   setFormPhoto('', '');
   if (!i) return;
   const rec = await photoRecord(i);
-  if ($('f_photo') && photoDraft === undefined) setFormPhoto(rec ? rec.data : i.imgUrl || '', rec || !i.imgUrl ? '' : 'รูปจากฐานข้อมูลสินค้า');
+  if ($('f_photo') && photoDraft === undefined) setFormPhoto(rec ? rec.data : i.imgUrl || '', rec || !i.imgUrl ? '' : 'Photo from the product database');
 }
 async function pickPhoto(input) {
   const f = input.files && input.files[0]; input.value = '';
   if (!f) return;
-  $('f_photo_msg').textContent = 'กำลังย่อรูป...';
-  try { photoDraft = await shrinkPhoto(f); setFormPhoto(photoDraft, `รูปใหม่ (${Math.round(photoDraft.length * 0.75 / 1024)} KB) — จะบันทึกเมื่อกด 💾`); }
-  catch (e) { $('f_photo_msg').textContent = 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น'; }
+  $('f_photo_msg').textContent = 'Resizing photo...';
+  try { photoDraft = await shrinkPhoto(f); setFormPhoto(photoDraft, `New photo (${Math.round(photoDraft.length * 0.75 / 1024)} KB) — saved when you tap 💾`); }
+  catch (e) { $('f_photo_msg').textContent = 'Could not open this photo, try another'; }
 }
-function removePhoto() { photoDraft = null; photoDraftUrl = ''; setFormPhoto('', 'จะลบรูปเมื่อกด 💾'); }
+function removePhoto() { photoDraft = null; photoDraftUrl = ''; setFormPhoto('', 'Photo will be removed when you tap 💾'); }
 // Long side ≤ 640px, JPEG; lower the quality until it is small enough to sync comfortably
 function shrinkPhoto(file) {
   return new Promise((ok, no) => {
@@ -1468,7 +1475,7 @@ function applyPhotoDraft(it) {
 }
 
 // ---------- Sync with family (optional) ----------
-// Paste the Firebase web config here to enable the "Sync กับครอบครัว" option. Without it the app is solo-only.
+// Paste the Firebase web config here to enable the "Household sync" option. Without it the app is solo-only.
 const FIREBASE_CONFIG = window.KSYNC_TEST_CONFIG || {
   apiKey: 'AIzaSyCQ7ovhQ33CrxVdpnIkxPlewxMjE2O1klM',
   authDomain: 'khongchainaibaan-a3e47.firebaseapp.com',
@@ -1501,7 +1508,7 @@ function loadSyncLib() {
 
 async function startSync() {
   try { await loadSyncLib(); }
-  catch (e) { setSyncStatus('error'); toast('โหลดระบบ Sync ไม่ได้ (ไม่มีเน็ต?)'); return; }
+  catch (e) { setSyncStatus('error'); toast('Could not load sync (no internet?)'); return; }
   KSync.onAuth(async user => {
     SYNC.user = user;
     if (!user) { detach(); setSyncStatus(syncState ? 'signedout' : 'off'); render(); return; }
@@ -1509,9 +1516,9 @@ async function startSync() {
     if (syncState && syncState.hid) { attach(syncState.hid); if (waiting) closeSheet(); render(); return; }
     try {
       const hid = await KSync.findMyHousehold();
-      if (hid) { syncState = { hid }; saveSyncState(); attach(hid); if (waiting) closeSheet(); render(); toast('เชื่อมกับบ้านเดิมแล้ว ☁️'); }
+      if (hid) { syncState = { hid }; saveSyncState(); attach(hid); if (waiting) closeSheet(); render(); toast('Reconnected to your household ☁️'); }
       else { setSyncStatus('nohouse'); render(); if (waiting || pendingJoin) openHouseSheet(); }
-    } catch (e) { setSyncStatus('error'); render(); if (waiting) toast('ค้นหาบ้านไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    } catch (e) { setSyncStatus('error'); render(); if (waiting) toast('Could not find your household, try again'); }
   });
 }
 
@@ -1530,7 +1537,7 @@ function attach(hid) {
       save(); softRender();
     },
     onItems: list => {
-      items = list.map(i => ({ ...i, unit: i.unit || 'ชิ้น', store: i.store || stores[0], amount: typeof i.amount === 'number' ? Math.max(0, i.amount) : 0 }))
+      items = list.map(i => ({ ...i, unit: i.unit || 'pc', store: i.store || stores[0], amount: typeof i.amount === 'number' ? Math.max(0, i.amount) : 0 }))
         .sort((a, b) => a.id - b.id);
       picked = {}; items.forEach(i => { if (i.picked) picked[i.id] = true; });
       save(); softRender();
@@ -1547,7 +1554,7 @@ function detach() { if (SYNC.unsub) { SYNC.unsub(); SYNC.unsub = null; } SYNC.hi
 function leftHousehold() {
   detach(); syncState = null; saveSyncState();
   setSyncStatus('nohouse'); render();
-  toast('ไม่ได้เป็นสมาชิกบ้านนี้แล้ว — ข้อมูลล่าสุดยังอยู่ในเครื่อง');
+  toast('You are no longer a member of this household — your latest data stays on this device');
 }
 
 // Re-render without yanking the keyboard away from someone typing in the search box.
@@ -1571,90 +1578,90 @@ function setSyncStatus(st) {
 
 // ----- Sync sheets -----
 const AUTH_ERR = {
-  'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/wrong-password': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
-  'auth/user-not-found': 'ยังไม่มีบัญชีนี้ กด "สมัครใหม่"', 'auth/email-already-in-use': 'อีเมลนี้สมัครไว้แล้ว กด "เข้าสู่ระบบ"',
-  'auth/weak-password': 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว', 'auth/invalid-email': 'รูปแบบอีเมลไม่ถูกต้อง',
-  'auth/missing-password': 'กรุณาใส่รหัสผ่าน', 'auth/network-request-failed': 'ไม่มีอินเทอร์เน็ต',
-  'auth/too-many-requests': 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่'
+  'auth/invalid-credential': 'Wrong email or password', 'auth/wrong-password': 'Wrong email or password',
+  'auth/user-not-found': 'No account yet — tap "Sign up"', 'auth/email-already-in-use': 'This email already has an account — tap "Sign in"',
+  'auth/weak-password': 'Password needs at least 6 characters', 'auth/invalid-email': 'That email address looks wrong',
+  'auth/missing-password': 'Please enter a password', 'auth/network-request-failed': 'No internet connection',
+  'auth/too-many-requests': 'Too many tries — wait a moment and try again'
 };
-const authMsg = e => AUTH_ERR[e && e.code] || ('ทำไม่สำเร็จ: ' + ((e && (e.code || e.message)) || e));
+const authMsg = e => AUTH_ERR[e && e.code] || ('Something went wrong: ' + ((e && (e.code || e.message)) || e));
 
 async function openAuthSheet() {
-  if (!FIREBASE_CONFIG) { toast('ยังไม่ได้ตั้งค่า Firebase'); return; }
-  openSheet(`<h3>☁️ เปิด Sync กับครอบครัว</h3>
-    <div class="hint">เข้าสู่ระบบด้วยอีเมล ใช้บัญชีเดียวกันได้ทุกเครื่อง แต่ละคนในบ้านใช้อีเมลของตัวเอง</div>
-    <label class="field"><span>อีเมล</span><input id="a_email" type="email" autocomplete="username" inputmode="email"></label>
-    <label class="field"><span>รหัสผ่าน (อย่างน้อย 6 ตัว)</span><input id="a_pw" type="password" autocomplete="current-password"></label>
+  if (!FIREBASE_CONFIG) { toast('Firebase is not set up'); return; }
+  openSheet(`<h3>☁️ Turn on household sync</h3>
+    <div class="hint">Sign in with email. Use the same account on all your devices; each household member uses their own email</div>
+    <label class="field"><span>Email</span><input id="a_email" type="email" autocomplete="username" inputmode="email"></label>
+    <label class="field"><span>Password (at least 6 characters)</span><input id="a_pw" type="password" autocomplete="current-password"></label>
     <div id="a_msg" class="hint" style="color:#fca5a5"></div>
-    <button class="btn blue" onclick="doAuth('in')">เข้าสู่ระบบ</button>
-    <button class="btn green" onclick="doAuth('up')">สมัครใหม่</button>
-    <button class="btn ghost" onclick="doAuth('reset')">ลืมรหัสผ่าน</button>`);
-  try { await loadSyncLib(); } catch (e) { $('a_msg').textContent = 'โหลดระบบ Sync ไม่ได้ ต้องต่ออินเทอร์เน็ตก่อน'; }
+    <button class="btn blue" onclick="doAuth('in')">Sign in</button>
+    <button class="btn green" onclick="doAuth('up')">Sign up</button>
+    <button class="btn ghost" onclick="doAuth('reset')">Forgot password</button>`);
+  try { await loadSyncLib(); } catch (e) { $('a_msg').textContent = 'Could not load sync — connect to the internet first'; }
 }
 
 async function doAuth(kind) {
   const email = $('a_email').value.trim(), pw = $('a_pw').value, msg = $('a_msg');
-  msg.style.color = '#fca5a5'; msg.textContent = 'กำลังดำเนินการ...';
+  msg.style.color = '#fca5a5'; msg.textContent = 'Working...';
   try {
     await loadSyncLib();
     if (!SYNC.authHooked) { SYNC.authHooked = true; startSync(); }
     if (kind === 'reset') {
-      if (!email) { msg.textContent = 'ใส่อีเมลก่อน'; return; }
+      if (!email) { msg.textContent = 'Enter your email first'; return; }
       await KSync.resetPassword(email);
-      msg.style.color = '#4ade80'; msg.textContent = 'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว'; return;
+      msg.style.color = '#4ade80'; msg.textContent = 'Password reset link sent to your email'; return;
     }
     SYNC.waitingAuth = true;
     if (kind === 'up') await KSync.signUp(email, pw); else await KSync.signIn(email, pw);
-    msg.style.color = '#4ade80'; msg.textContent = 'เข้าสู่ระบบแล้ว กำลังหาบ้านของคุณ...';
+    msg.style.color = '#4ade80'; msg.textContent = 'Signed in — finding your household...';
   } catch (e) { SYNC.waitingAuth = false; msg.textContent = authMsg(e); }
 }
 
 function openHouseSheet() {
   const n = items.length;
-  openSheet(`<h3>🏠 เลือกบ้าน</h3>
+  openSheet(`<h3>🏠 Choose a household</h3>
     <div class="found">
-      <div class="name" style="font-size:16px">สร้างบ้านใหม่</div>
-      <div class="meta" style="white-space:normal">ข้อมูลในเครื่องนี้ (${n} รายการ และประวัติค่าใช้จ่าย) จะเป็นข้อมูลเริ่มต้นของบ้าน แล้วชวนคนอื่นเข้ามาด้วยรหัสเชิญ</div>
-      <label class="field" style="margin:10px 0 0"><span>ชื่อบ้าน</span><input id="h_name" value="${esc('บ้านของ ' + ((SYNC.user && SYNC.user.email) || '').split('@')[0])}"></label>
-      <button class="btn green" onclick="createHouse()">🏠 สร้างบ้าน</button>
+      <div class="name" style="font-size:16px">Create a new household</div>
+      <div class="meta" style="white-space:normal">This device's data (${n} items and spending history) becomes the household's starting data. Then invite others with an invite code</div>
+      <label class="field" style="margin:10px 0 0"><span>Household name</span><input id="h_name" value="${esc('Home of ' + ((SYNC.user && SYNC.user.email) || '').split('@')[0])}"></label>
+      <button class="btn green" onclick="createHouse()">🏠 Create household</button>
     </div>
     <div class="found">
-      <div class="name" style="font-size:16px">เข้าร่วมบ้านที่มีอยู่</div>
-      <div class="meta" style="white-space:normal">ใส่รหัสเชิญ 8 ตัวที่ได้จากสมาชิกในบ้าน ข้อมูลในเครื่องนี้จะถูกแทนที่ด้วยข้อมูลของบ้านนั้น (Export ไว้ก่อนถ้าอยากเก็บ)</div>
-      <label class="field" style="margin:10px 0 0"><span>รหัสเชิญ</span><input id="h_code" value="${esc(pendingJoin || '')}" placeholder="เช่น K7PM3QXA" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em"></label>
-      <button class="btn blue" onclick="joinHouse()">🔑 เข้าร่วม</button>
+      <div class="name" style="font-size:16px">Join an existing household</div>
+      <div class="meta" style="white-space:normal">Enter the 8-character invite code from a household member. This device's data will be replaced by that household's data (Export first if you want to keep it)</div>
+      <label class="field" style="margin:10px 0 0"><span>Invite code</span><input id="h_code" value="${esc(pendingJoin || '')}" placeholder="e.g. K7PM3QXA" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em"></label>
+      <button class="btn blue" onclick="joinHouse()">🔑 Join</button>
     </div>
     <div id="h_msg" class="hint" style="color:#fca5a5"></div>`);
 }
 
 async function createHouse() {
-  const name = $('h_name').value.trim() || 'บ้านของเรา';
-  $('h_msg').textContent = 'กำลังสร้างบ้านและอัปโหลดข้อมูล...';
+  const name = $('h_name').value.trim() || 'Our home';
+  $('h_msg').textContent = 'Creating household and uploading data...';
   try {
     const hid = await KSync.createHousehold({ name, items: items.map(({ picked: _, ...i }) => i), history: shopHistory, stores, units });
     syncState = { hid }; saveSyncState();
     await kfUploadAll(hid);
     const pics = [];
     for (const i of items.filter(i => i.photoV)) { const rec = await pget(i.id); if (rec) pics.push([i.id, rec.data, i.photoV]); }
-    if (pics.length) await KSync.putPhotosMany(hid, pics).catch(() => toast('อัปโหลดรูปบางรูปไม่สำเร็จ'));
+    if (pics.length) await KSync.putPhotosMany(hid, pics).catch(() => toast('Some photos could not be uploaded'));
     attach(hid); closeSheet(); setTab('settings');
-    toast('สร้างบ้านแล้ว ☁️ ชวนคนในบ้านด้วยรหัสเชิญได้เลย');
-  } catch (e) { $('h_msg').textContent = 'สร้างไม่สำเร็จ: ' + (e.code || e.message); }
+    toast('Household created ☁️ Invite others with the invite code');
+  } catch (e) { $('h_msg').textContent = 'Could not create: ' + (e.code || e.message); }
 }
 
 async function joinHouse() {
   const code = $('h_code').value;
-  if (!code.trim()) { $('h_msg').textContent = 'ใส่รหัสเชิญก่อน'; return; }
-  $('h_msg').textContent = 'กำลังเข้าร่วม...';
+  if (!code.trim()) { $('h_msg').textContent = 'Enter the invite code first'; return; }
+  $('h_msg').textContent = 'Joining...';
   try {
     const hid = await KSync.joinHousehold(code);
     syncState = { hid }; saveSyncState();
     picked = {}; kfBeforeJoin(hid);
     attach(hid); closeSheet(); setTab('inventory');
     if (pendingJoin) history.replaceState(null, '', location.pathname);
-    toast('เข้าร่วมบ้านแล้ว ☁️');
+    toast('Joined the household ☁️');
   } catch (e) {
-    $('h_msg').textContent = e.message === 'bad-code' ? 'ไม่พบรหัสนี้ ตรวจสอบอีกครั้ง หรือขอรหัสใหม่' : 'เข้าร่วมไม่สำเร็จ: ' + (e.code || e.message);
+    $('h_msg').textContent = e.message === 'bad-code' ? 'Code not found — check it or ask for a new one' : 'Could not join: ' + (e.code || e.message);
   }
 }
 
@@ -1662,60 +1669,72 @@ function inviteLink() { return `${location.origin}${location.pathname}?join=${SY
 
 async function shareInvite() {
   const m = SYNC.meta; if (!m) return;
-  const text = `ชวนเข้าบ้าน "${m.name}" ในแอปของใช้ในบ้าน\n1) เปิดลิงก์นี้ใน Safari: ${inviteLink()}\n2) Add to Home Screen\n3) ตั้งค่า › Sync › สมัครด้วยอีเมลของคุณ\nรหัสเชิญ: ${m.inviteCode}`;
+  const text = `Join "${m.name}" in the Home Pantry app\n1) Open this link (Safari on iPhone, Chrome on Android): ${inviteLink()}\n2) Add to Home Screen\n3) Settings › Sync › sign up with your email\nInvite code: ${m.inviteCode}`;
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); toast('คัดลอกคำเชิญแล้ว'); } catch (e) { toast('รหัสเชิญ: ' + m.inviteCode); }
+  try { await navigator.clipboard.writeText(text); toast('Invite copied'); } catch (e) { toast('Invite code: ' + m.inviteCode); }
 }
 
 async function renewInvite() {
-  if (!confirm('สร้างรหัสเชิญใหม่? รหัสเดิมจะใช้ไม่ได้ (สมาชิกเดิมไม่ได้รับผลกระทบ)')) return;
-  try { await KSync.newInviteCode(SYNC.hid); toast('ได้รหัสใหม่แล้ว'); } catch (e) { toast('ทำไม่สำเร็จ ต้องต่อเน็ต'); }
+  if (!confirm('Make a new invite code? The old one stops working (current members are not affected)')) return;
+  try { await KSync.newInviteCode(SYNC.hid); toast('New code ready'); } catch (e) { toast('Failed — needs internet'); }
 }
 
 async function leaveHouse() {
-  if (!confirm('ออกจากบ้านนี้? ข้อมูลล่าสุดยังอยู่ในเครื่องนี้ และกลับไปใช้คนเดียว')) return;
+  if (!confirm('Leave this household? Your latest data stays on this device and you go back to solo use')) return;
   const hid = SYNC.hid;
   detach(); syncState = null; saveSyncState();
   try { await KSync.leaveHousehold(hid); } catch (e) {}
-  setSyncStatus('nohouse'); render(); toast('ออกจากบ้านแล้ว');
+  setSyncStatus('nohouse'); render(); toast('Left the household');
 }
 
 async function syncSignOut() {
-  if (!confirm('ปิด Sync และออกจากระบบ? ข้อมูลล่าสุดจะเก็บไว้ในเครื่องนี้ และใช้คนเดียวต่อได้')) return;
+  if (!confirm('Turn off sync and sign out? Your latest data stays on this device and you can keep using it solo')) return;
   detach(); syncState = null; saveSyncState();
   try { await KSync.signOut(); } catch (e) {}
-  setSyncStatus('off'); render(); toast('ปิด Sync แล้ว — ใช้คนเดียวต่อได้เลย');
+  setSyncStatus('off'); render(); toast('Sync off — keep using it solo');
 }
 
 function syncPanelHTML() {
-  if (!FIREBASE_CONFIG) return `<div class="panel"><h3>☁️ Sync กับครอบครัว</h3>
-    <div class="hint">ยังไม่ได้เชื่อม Firebase — ตอนนี้ใช้แบบคนเดียว (ข้อมูลอยู่ในเครื่องนี้)</div></div>`;
-  const head = '<div class="panel"><h3>☁️ Sync กับครอบครัว</h3>';
+  if (!FIREBASE_CONFIG) return `<div class="panel"><h3>☁️ Household sync</h3>
+    <div class="hint">Firebase is not connected — solo mode (data stays on this device)</div></div>`;
+  const head = '<div class="panel"><h3>☁️ Household sync</h3>';
   if (!SYNC.user) return head + `
-    <div class="hint">${syncState ? '🔒 ออกจากระบบอยู่ เข้าสู่ระบบอีกครั้งเพื่อ Sync ต่อ' : 'ตอนนี้ใช้แบบคนเดียว ข้อมูลอยู่ในเครื่องนี้ เปิด Sync เพื่อใช้ร่วมกับคนในบ้านแบบ real-time'}</div>
-    <button class="btn blue" onclick="openAuthSheet()">${syncState ? '🔑 เข้าสู่ระบบ' : '☁️ เปิด Sync กับครอบครัว'}</button></div>`;
+    <div class="hint">${syncState ? '🔒 Signed out — sign in again to keep syncing' : 'Solo mode — data stays on this device. Turn on sync to share with your household in real time'}</div>
+    <button class="btn blue" onclick="openAuthSheet()">${syncState ? '🔑 Sign in' : '☁️ Turn on household sync'}</button></div>`;
   if (!SYNC.hid) return head + `
-    <div class="line"><span>บัญชี</span><b>${esc(SYNC.user.email)}</b></div>
-    <button class="btn green" onclick="openHouseSheet()">🏠 สร้างบ้าน / เข้าร่วมบ้าน</button>
-    <button class="btn ghost" onclick="syncSignOut()">ออกจากระบบ</button></div>`;
+    <div class="line"><span>Account</span><b>${esc(SYNC.user.email)}</b></div>
+    <button class="btn green" onclick="openHouseSheet()">🏠 Create / join a household</button>
+    <button class="btn ghost" onclick="syncSignOut()">Sign out</button></div>`;
   const m = SYNC.meta || {};
-  const st = { ok: '☁️ Sync แล้ว', pending: '⏳ กำลังส่งข้อมูล...', offline: '📴 ออฟไลน์ (จะ Sync เมื่อมีเน็ต)', error: '⚠️ มีปัญหา' }[SYNC.status] || '';
+  const st = { ok: '☁️ Synced', pending: '⏳ Sending...', offline: '📴 Offline (syncs when online)', error: '⚠️ Problem' }[SYNC.status] || '';
   const members = Object.entries(m.memberInfo || {}).map(([u, inf]) =>
-    `<div class="line"><span>${u === m.owner ? '👑' : '👤'} ${esc(inf.email || u.slice(0, 6))}${u === SYNC.user.uid ? ' (คุณ)' : ''}</span></div>`).join('');
-  return head + `
-    <div class="line"><span>บ้าน</span><b>${esc(m.name || '...')}</b></div>
-    <div class="line"><span>สถานะ</span><b>${st}</b></div>
-    <div class="line"><span>บัญชี</span><b>${esc(SYNC.user.email)}</b></div>
-    <div style="margin:6px 0 4px;color:var(--muted);font-size:13px">สมาชิก</div>${members}
+    `<div class="line"><span>${u === m.owner ? '👑' : '👤'} ${esc(inf.email || u.slice(0, 6))}${u === SYNC.user.uid ? ' (you)' : ''}</span></div>`).join('');
+  const n = Object.keys(m.memberInfo || {}).length;
+  const open = localStorage.getItem('syncCardOpen') === '1';
+  const top = `<div class="panel"><button class="fold-h" onclick="toggleSyncCard()" aria-expanded="${open}" aria-label="Collapse/expand household sync">
+      <h3>☁️ Household sync</h3><span class="chev ${open ? 'up' : ''}">⌄</span></button>`;
+  if (!open) return top + `
+    <button class="fold-sum" onclick="toggleSyncCard()"><b>${esc(m.name || '...')}</b><span>${st}${n ? ` · ${n} member${n === 1 ? '' : 's'}` : ''}</span></button></div>`;
+  return top + `
+    <div class="line"><span>Household</span><b>${esc(m.name || '...')}</b></div>
+    <div class="line"><span>Status</span><b>${st}</b></div>
+    <div class="line"><span>Account</span><b>${esc(SYNC.user.email)}</b></div>
+    <div style="margin:6px 0 4px;color:var(--muted);font-size:13px">Members</div>${members}
     ${m.inviteCode ? `<div class="found" style="margin-top:10px;text-align:center">
-      <div class="meta">รหัสเชิญ</div>
-      <button class="codebox" onclick="showInvite=!showInvite;render()" aria-label="แสดง/ซ่อนรหัสเชิญ">
+      <div class="meta">Invite code</div>
+      <button class="codebox" onclick="showInvite=!showInvite;render()" aria-label="Show/hide invite code">
         <b>${showInvite ? esc(m.inviteCode) : '••••••••'}</b>
-        <small>${showInvite ? '🙈 แตะเพื่อซ่อน' : '👁️ แตะเพื่อแสดง'}</small></button>
-      <button class="btn purple" onclick="shareInvite()">📤 ส่งคำเชิญ</button>
-      <button class="btn ghost" onclick="renewInvite()">🔄 สร้างรหัสใหม่</button></div>` : ''}
-    <button class="btn ghost" onclick="leaveHouse()">🚪 ออกจากบ้าน</button>
-    <button class="btn ghost" onclick="syncSignOut()">ปิด Sync / ออกจากระบบ</button></div>`;
+        <small>${showInvite ? '🙈 Tap to hide' : '👁️ Tap to show'}</small></button>
+      <button class="btn purple" onclick="shareInvite()">📤 Send invite</button>
+      <button class="btn ghost" onclick="renewInvite()">🔄 New code</button></div>` : ''}
+    <button class="btn ghost" onclick="leaveHouse()">🚪 Leave household</button>
+    <button class="btn ghost" onclick="syncSignOut()">Turn off sync / sign out</button></div>`;
+}
+
+function toggleSyncCard() {
+  localStorage.setItem('syncCardOpen', localStorage.getItem('syncCardOpen') === '1' ? '0' : '1');
+  if (localStorage.getItem('syncCardOpen') === '0') showInvite = false;
+  render();
 }
 
 // ---------- Bottom sheet ----------
@@ -1738,7 +1757,7 @@ $('ver').textContent = 'v' + APP_VERSION;
 if (FIREBASE_CONFIG && (syncState || pendingJoin)) { SYNC.authHooked = true; startSync(); }
 if (FIREBASE_CONFIG && pendingJoin) setTimeout(() => {
   setTab('settings');
-  if (!SYNC.user) { toast('สมัครหรือเข้าสู่ระบบก่อน แล้วรหัสเชิญจะใส่ให้อัตโนมัติ'); openAuthSheet(); }
+  if (!SYNC.user) { toast('Sign up or sign in first — the invite code is filled in for you'); openAuthSheet(); }
 }, 400);
 
 // ---------- Updates ----------
@@ -1759,17 +1778,17 @@ function newer(a, b) {
 }
 
 async function checkUpdate(manual) {
-  if (!navigator.onLine) { if (manual) toast('ไม่มีอินเทอร์เน็ต ตรวจสอบไม่ได้'); return; }
+  if (!navigator.onLine) { if (manual) toast('No internet, cannot check'); return; }
   try {
     const remote = await fetchRemoteVersion();
     if ($('remoteVer')) $('remoteVer').textContent = remote ? 'v' + remote : '–';
     const key = 'triedUpdate-' + remote;
     if (remote && newer(remote, APP_VERSION) && (manual || !sessionStorage.getItem(key))) {
       sessionStorage.setItem(key, '1');   // auto-update at most once per version, so a slow GitHub cache can't cause a reload loop
-      toast(`พบเวอร์ชันใหม่ v${remote} กำลังอัปเดต...`);
+      toast(`New version v${remote} found, updating...`);
       setTimeout(forceRefresh, 1200);
-    } else if (manual) toast(remote && newer(remote, APP_VERSION) ? 'GitHub ยังส่งไฟล์เก่าอยู่ ลองใหม่ในอีกไม่กี่นาที' : '✅ เป็นเวอร์ชันล่าสุดแล้ว');
-  } catch (e) { if (manual) toast('ตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    } else if (manual) toast(remote && newer(remote, APP_VERSION) ? 'GitHub is still serving the old file, try again in a few minutes' : '✅ You have the latest version');
+  } catch (e) { if (manual) toast('Check failed, try again'); }
 }
 
 // Throw away the cached app files (not your data) and load the newest version.

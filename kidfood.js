@@ -1,5 +1,5 @@
 // ===================================================================
-// 🍱 อาหารลูก — Kid food planner tab for ของใช้ในบ้าน
+// 🍱 Kid Meals — kid food planner tab for Home Pantry
 // Loaded by index.html before the main script. Everything here is prefixed kf / KF
 // so nothing clashes with the main app. Uses the main app's helpers at call time:
 // $, esc, toast, openSheet, closeSheet, render, softRender, save, items, stores, units,
@@ -8,144 +8,161 @@
 
 // ---------- Reference data ----------
 // Food groups follow Canada's Food Guide plate: ½ vegetables & fruits, ¼ whole grains, ¼ protein foods (dairy counts as protein).
-const KF_GROUPS = { v: '🥦 ผัก-ผลไม้', g: '🍚 ธัญพืช', p: '🍗 โปรตีน' };
+const KF_GROUPS = { v: '🥦 Veg & fruit', g: '🍚 Grains', p: '🍗 Protein' };
 // Canada's priority food allergens
 const KF_ALLERGENS = {
-  pn: '🥜 ถั่วลิสง', tn: '🌰 ถั่วเปลือกแข็ง', mk: '🥛 นม', eg: '🥚 ไข่', wh: '🌾 ข้าวสาลี/กลูเตน',
-  so: '🫘 ถั่วเหลือง', fi: '🐟 ปลา', sh: '🦐 กุ้ง/ปู/หอย', se: '⚪ งา', mu: '🟡 มัสตาร์ด'
+  pn: '🥜 Peanuts', tn: '🌰 Tree nuts', mk: '🥛 Milk', eg: '🥚 Eggs', wh: '🌾 Wheat/gluten',
+  so: '🫘 Soy', fi: '🐟 Fish', sh: '🦐 Shellfish', se: '⚪ Sesame', mu: '🟡 Mustard'
 };
+// Words that reveal an allergen in a menu name or ingredient (English + Thai, so older Thai menus still work)
 const KF_ALLERGEN_WORDS = {
-  pn: ['ถั่วลิสง', 'เนยถั่ว', 'peanut'],
-  tn: ['อัลมอนด์', 'วอลนัท', 'มะม่วงหิมพานต์', 'เม็ดมะม่วง', 'พิสตาชิโอ', 'เฮเซลนัท', 'พีแคน', 'แมคคาเดเมีย', 'almond', 'walnut', 'cashew', 'pecan', 'hazelnut', 'pistachio', 'nutella'],
-  mk: ['นมสด', 'นมวัว', 'เนย', 'ชีส', 'โยเกิร์ต', 'ครีม', 'นมข้น', 'นมจืด', 'นมกล่อง', 'cheese', 'milk', 'yogurt', 'cream', 'butter'],
-  eg: ['ไข่', 'มายองเนส', 'egg', 'mayo'],
-  wh: ['แป้งสาลี', 'ขนมปัง', 'พาสต้า', 'มักกะโรนี', 'สปาเกตตี', 'ตอร์ติญ่า', 'บะหมี่', 'เกล็ดขนมปัง', 'ซาลาเปา', 'แครกเกอร์', 'ซีอิ๊ว',
-    'ซอสหอยนางรม', 'เบเกิล', 'วาฟเฟิล', 'แพนเค้ก', 'มัฟฟิน', 'พิต้า', 'ซีเรียล', 'เพรทเซล', 'กราโนล่า', 'bread', 'pasta', 'flour', 'tortilla', 'cracker', 'wheat', 'bagel'],
-  so: ['ซีอิ๊ว', 'ซอสถั่วเหลือง', 'เต้าหู้', 'ถั่วเหลือง', 'เอดามาเมะ', 'ถั่วแระ', 'มิโซะ', 'ซอสหอยนางรม', 'เทอริยากิ', 'tofu', 'soy', 'edamame', 'miso'],
-  fi: ['ปลา', 'น้ำปลา', 'ทูน่า', 'แซลมอน', 'fish', 'tuna', 'salmon'],
-  sh: ['กุ้ง', 'ปู', 'หอย', 'ปลาหมึก', 'กะปิ', 'ซอสหอยนางรม', 'shrimp', 'crab', 'prawn', 'squid', 'oyster'],
-  se: ['งา', 'ฮัมมัส', 'ทาฮินี', 'sesame', 'hummus', 'tahini'],
-  mu: ['มัสตาร์ด', 'mustard']
+  pn: ['peanut', 'ถั่วลิสง', 'เนยถั่ว'],
+  tn: ['almond', 'walnut', 'cashew', 'pecan', 'hazelnut', 'pistachio', 'macadamia', 'nutella', 'mixed nuts', 'อัลมอนด์', 'วอลนัท', 'มะม่วงหิมพานต์', 'เม็ดมะม่วง', 'พิสตาชิโอ', 'เฮเซลนัท', 'พีแคน', 'แมคคาเดเมีย'],
+  mk: ['milk', 'cheese', 'yogurt', 'yoghurt', 'cream', 'butter', 'นมสด', 'นมวัว', 'เนย', 'ชีส', 'โยเกิร์ต', 'ครีม', 'นมข้น', 'นมจืด', 'นมกล่อง'],
+  eg: ['egg', 'mayo', 'ไข่', 'มายองเนส'],
+  wh: ['bread', 'pasta', 'flour', 'tortilla', 'cracker', 'wheat', 'bagel', 'noodle', 'macaroni', 'spaghetti', 'pancake', 'waffle', 'muffin', 'pita', 'cereal', 'pretzel', 'granola', 'soy sauce', 'oyster sauce', 'teriyaki', 'bao', 'couscous', 'pizza', 'nugget',
+    'แป้งสาลี', 'ขนมปัง', 'พาสต้า', 'มักกะโรนี', 'สปาเกตตี', 'ตอร์ติญ่า', 'บะหมี่', 'เกล็ดขนมปัง', 'ซาลาเปา', 'แครกเกอร์', 'ซีอิ๊ว', 'ซอสหอยนางรม', 'เบเกิล', 'วาฟเฟิล', 'แพนเค้ก', 'มัฟฟิน', 'พิต้า', 'ซีเรียล', 'เพรทเซล', 'กราโนล่า'],
+  so: ['soy', 'soya', 'tofu', 'edamame', 'miso', 'teriyaki', 'oyster sauce', 'ซีอิ๊ว', 'ซอสถั่วเหลือง', 'เต้าหู้', 'ถั่วเหลือง', 'เอดามาเมะ', 'ถั่วแระ', 'มิโซะ', 'ซอสหอยนางรม', 'เทอริยากิ'],
+  fi: ['fish', 'tuna', 'salmon', 'anchovy', 'cod', 'tilapia', 'ปลา', 'น้ำปลา', 'ทูน่า', 'แซลมอน'],
+  sh: ['shrimp', 'crab', 'prawn', 'squid', 'oyster', 'clam', 'mussel', 'lobster', 'scallop', 'กุ้ง', 'ปู', 'หอย', 'ปลาหมึก', 'กะปิ', 'ซอสหอยนางรม'],
+  se: ['sesame', 'hummus', 'tahini', 'งา', 'ฮัมมัส', 'ทาฮินี'],
+  mu: ['mustard', 'มัสตาร์ด']
 };
 // words that look like an allergen but aren't (checked before the list above)
-const KF_NOT_ALLERGEN = { mk: ['นมถั่วเหลือง', 'นมอัลมอนด์', 'นมโอ๊ต', 'นมข้าว', 'กะทิ', 'เนยถั่ว', 'เนยเมล็ด', 'peanut butter'], fi: ['ปลาหมึก'], pn: [], tn: [] };
-
-// Same ingredient, other names people use in their inventory
-const KF_ALIAS = {
-  'ไข่': ['ไข่ไก่', 'egg', 'eggs'], 'นม': ['นมสด', 'นมจืด', 'milk'], 'ข้าว': ['ข้าวสาร', 'ข้าวหอมมะลิ', 'ข้าวกล้อง', 'rice', 'ข้าวสวย'],
-  'ขนมปัง': ['ขนมปังโฮลวีท', 'ขนมปังแผ่น', 'bread'], 'กล้วย': ['banana', 'bananas'], 'ไก่': ['อกไก่', 'น่องไก่', 'สะโพกไก่', 'chicken'],
-  'ไก่สับ': ['ไก่บด', 'ground chicken'], 'ไก่บด': ['ไก่สับ', 'ground chicken'], 'หมูสับ': ['หมูบด', 'ground pork'], 'หมู': ['เนื้อหมู', 'หมูสันใน', 'pork'],
-  'เนื้อบด': ['ground beef', 'เนื้อวัวบด'], 'ชีส': ['cheese', 'cheddar', 'mozzarella', 'เชดดาร์', 'มอซซาเรลลา'], 'โยเกิร์ต': ['yogurt', 'yoghurt'],
-  'แครอท': ['carrot', 'carrots'], 'แตงกวา': ['cucumber'], 'แอปเปิ้ล': ['apple', 'apples'], 'ส้ม': ['ส้มแมนดาริน', 'mandarin', 'orange', 'clementine'],
-  'องุ่น': ['grapes'], 'สตรอว์เบอร์รี': ['สตรอเบอร์รี่', 'strawberry', 'strawberries'], 'บลูเบอร์รี่': ['blueberry', 'blueberries'],
-  'บร็อคโคลี': ['บรอกโคลี', 'broccoli'], 'ข้าวโพด': ['corn', 'ข้าวโพดหวาน'], 'พริกหวาน': ['bell pepper', 'peppers'],
-  'มะเขือเทศ': ['tomato', 'tomatoes'], 'มะเขือเทศเชอร์รี': ['cherry tomatoes'], 'ข้าวโอ๊ต': ['oats', 'oatmeal', 'โอ๊ต'],
-  'พาสต้า': ['pasta', 'สปาเกตตี', 'spaghetti', 'เพนเน่'], 'มักกะโรนี': ['macaroni'], 'ตอร์ติญ่า': ['tortilla', 'wraps'],
-  'แฮม': ['ham'], 'ทูน่า': ['tuna'], 'แซลมอน': ['salmon'], 'เต้าหู้': ['tofu'], 'ผักโขม': ['spinach'], 'ผักกาดหอม': ['lettuce'],
-  'ซีเรียล': ['cereal'], 'แครกเกอร์': ['crackers'], 'ลูกแพร์': ['pear', 'pears'], 'กีวี': ['kiwi'], 'มะม่วง': ['mango'],
-  'แตงโม': ['watermelon', 'แคนตาลูป', 'cantaloupe'], 'อะโวคาโด': ['avocado'], 'ฮัมมัส': ['hummus'], 'เบเกิล': ['bagel', 'bagels'],
-  'ครีมชีส': ['cream cheese'], 'ซอสมะเขือเทศ': ['pasta sauce', 'tomato sauce', 'ซอสพาสต้า'], 'เนยเมล็ดทานตะวัน': ['sunbutter', 'sunflower butter'],
-  'เนยถั่ว': ['peanut butter'], 'ลูกเกด': ['raisins'], 'กราโนล่า': ['granola'], 'แอปเปิ้ลซอส': ['applesauce']
+const KF_NOT_ALLERGEN = {
+  mk: ['soy milk', 'almond milk', 'oat milk', 'rice milk', 'coconut milk', 'peanut butter', 'sunflower seed butter', 'sunflower butter', 'sunbutter', 'cream of tartar',
+    'นมถั่วเหลือง', 'นมอัลมอนด์', 'นมโอ๊ต', 'นมข้าว', 'กะทิ', 'เนยถั่ว', 'เนยเมล็ด'],
+  eg: ['eggplant'], fi: ['ปลาหมึก', 'goldfish'], pn: [], tn: []
 };
-// Staples most kitchens keep — not counted as "missing" unless the inventory says they ran out.
-const KF_PANTRY = new Set(['ซีอิ๊วขาว', 'ซีอิ๊วดำ', 'น้ำปลา', 'ซอสหอยนางรม', 'กระเทียม', 'ขิง', 'ต้นหอม', 'ขึ้นฉ่าย', 'เนย', 'แป้ง', 'น้ำผึ้ง',
-  'มะนาว', 'งา', 'มายองเนส', 'ซอสมะเขือเทศ', 'แยม', 'เกล็ดขนมปัง', 'ใบกะเพรา']);
+
+// Same ingredient, other names people use in their pantry (any word in a group finds the others).
+// Thai names are kept so Thai-named pantry items and older Thai menus still match.
+const KF_ALIAS_GROUPS = [
+  ['eggs', 'egg', 'ไข่', 'ไข่ไก่'], ['milk', 'นม', 'นมสด', 'นมจืด'], ['rice', 'ข้าว', 'ข้าวสาร', 'ข้าวหอมมะลิ', 'ข้าวกล้อง', 'ข้าวสวย', 'jasmine rice', 'cooked rice'],
+  ['bread', 'ขนมปัง', 'ขนมปังโฮลวีท', 'ขนมปังแผ่น', 'whole wheat bread'], ['banana', 'bananas', 'กล้วย'], ['chicken', 'ไก่', 'อกไก่', 'น่องไก่', 'สะโพกไก่', 'chicken breast', 'chicken thigh'],
+  ['ground chicken', 'ไก่สับ', 'ไก่บด'], ['ground pork', 'หมูสับ', 'หมูบด'], ['pork', 'หมู', 'เนื้อหมู', 'หมูสันใน', 'pork loin'],
+  ['ground beef', 'เนื้อบด', 'เนื้อวัวบด'], ['cheese', 'ชีส', 'cheddar', 'mozzarella', 'เชดดาร์', 'มอซซาเรลลา'], ['yogurt', 'yoghurt', 'โยเกิร์ต'],
+  ['carrot', 'carrots', 'แครอท'], ['cucumber', 'แตงกวา'], ['apple', 'apples', 'แอปเปิ้ล'], ['mandarin', 'ส้ม', 'ส้มแมนดาริน', 'orange', 'clementine'],
+  ['grapes', 'องุ่น'], ['strawberries', 'strawberry', 'สตรอว์เบอร์รี', 'สตรอเบอร์รี่'], ['blueberries', 'blueberry', 'บลูเบอร์รี่'],
+  ['broccoli', 'บร็อคโคลี', 'บรอกโคลี'], ['corn', 'ข้าวโพด', 'ข้าวโพดหวาน', 'sweet corn'], ['bell pepper', 'peppers', 'พริกหวาน'],
+  ['tomato', 'tomatoes', 'มะเขือเทศ'], ['cherry tomatoes', 'มะเขือเทศเชอร์รี'], ['oats', 'oatmeal', 'ข้าวโอ๊ต', 'โอ๊ต'],
+  ['pasta', 'พาสต้า', 'สปาเกตตี', 'spaghetti', 'penne', 'เพนเน่'], ['macaroni', 'มักกะโรนี'], ['tortilla', 'tortillas', 'wraps', 'ตอร์ติญ่า'],
+  ['ham', 'แฮม'], ['tuna', 'ทูน่า'], ['salmon', 'แซลมอน'], ['tofu', 'เต้าหู้'], ['spinach', 'ผักโขม'], ['lettuce', 'ผักกาดหอม'],
+  ['cereal', 'ซีเรียล'], ['crackers', 'แครกเกอร์'], ['pear', 'pears', 'ลูกแพร์'], ['kiwi', 'กีวี'], ['mango', 'มะม่วง'],
+  ['watermelon', 'แตงโม', 'cantaloupe', 'แคนตาลูป'], ['avocado', 'อะโวคาโด'], ['hummus', 'ฮัมมัส'], ['bagel', 'bagels', 'เบเกิล'],
+  ['cream cheese', 'ครีมชีส'], ['tomato sauce', 'pasta sauce', 'ซอสมะเขือเทศ', 'ซอสพาสต้า'], ['sunflower seed butter', 'sunbutter', 'sunflower butter', 'เนยเมล็ดทานตะวัน'],
+  ['peanut butter', 'เนยถั่ว'], ['raisins', 'ลูกเกด'], ['granola', 'กราโนล่า'], ['applesauce', 'แอปเปิ้ลซอส'],
+  ['soy sauce', 'ซีอิ๊วขาว', 'ซีอิ๊ว', 'light soy sauce'], ['dark soy sauce', 'ซีอิ๊วดำ'], ['fish sauce', 'น้ำปลา'], ['oyster sauce', 'ซอสหอยนางรม'],
+  ['garlic', 'กระเทียม'], ['ginger', 'ขิง'], ['green onion', 'ต้นหอม', 'scallion'], ['celery', 'ขึ้นฉ่าย'], ['butter', 'เนย'], ['flour', 'แป้ง'],
+  ['honey', 'น้ำผึ้ง'], ['lime', 'มะนาว', 'lemon'], ['sesame seeds', 'งา'], ['mayonnaise', 'มายองเนส', 'mayo'], ['ketchup', 'ซอสมะเขือเทศขวด'],
+  ['jam', 'แยม'], ['breadcrumbs', 'เกล็ดขนมปัง', 'panko'], ['thai basil', 'ใบกะเพรา', 'holy basil'], ['sticky rice', 'ข้าวเหนียว', 'glutinous rice'],
+  ['frozen bao', 'ซาลาเปา', 'steamed buns'], ['black beans', 'ถั่วดำ'], ['kidney beans', 'ถั่วแดง'], ['napa cabbage', 'ผักกาดขาว'],
+  ['wide rice noodles', 'เส้นใหญ่'], ['nori', 'สาหร่าย'], ['roasted seaweed', 'สาหร่ายอบ'], ['pita', 'ขนมปังพิต้า', 'pita bread'],
+  ['fish fillet', 'ปลา'], ['green peas', 'ถั่วลันเตา', 'snap peas'], ['popcorn', 'ข้าวโพดคั่ว'], ['edamame', 'เอดามาเมะ'],
+  ['rice cakes', 'ข้าวพอง'], ['granola bar', 'กราโนล่าบาร์'], ['chickpeas', 'ถั่วลูกไก่'], ['pretzels', 'เพรทเซล']
+];
+const KF_ALIAS = {};
+KF_ALIAS_GROUPS.forEach(g => g.forEach(w => { KF_ALIAS[w.toLowerCase()] = g.filter(x => x !== w); }));
+// Staples most kitchens keep — not counted as "missing" unless the pantry says they ran out.
+const KF_PANTRY = new Set(['soy sauce', 'dark soy sauce', 'fish sauce', 'oyster sauce', 'garlic', 'ginger', 'green onion', 'celery', 'butter', 'flour', 'honey',
+  'lime', 'sesame seeds', 'mayonnaise', 'tomato sauce', 'jam', 'breadcrumbs', 'thai basil',
+  'ซีอิ๊วขาว', 'ซีอิ๊วดำ', 'น้ำปลา', 'ซอสหอยนางรม', 'กระเทียม', 'ขิง', 'ต้นหอม', 'ขึ้นฉ่าย', 'เนย', 'แป้ง', 'น้ำผึ้ง', 'มะนาว', 'งา', 'มายองเนส', 'ซอสมะเขือเทศ', 'แยม', 'เกล็ดขนมปัง', 'ใบกะเพรา']);
 
 // Built-in menus. [id, name, slots, groups, allergens, ingredients, minutes, flags, tip]
 // slots: b breakfast · l lunchbox main · s veg/fruit side · n snack
 // flags: t hot (thermos) · p make ahead on the weekend · n prep the night before · x not for under-4s (choking) · c cut small for under-4s
 const KF_BUILTIN = [
-  ['B01', 'ข้าวต้มหมูสับ', 'b', 'gp', 'so wh', 'ข้าว|หมูสับ|ขิง|ต้นหอม|ซีอิ๊วขาว', 15, '', 'ใช้ข้าวสวยเหลือจากเมื่อวาน ต้มกับน้ำซุป 10 นาทีก็เสร็จ'],
-  ['B02', 'โจ๊กไก่ใส่ไข่', 'b', 'gp', 'eg so wh', 'ข้าว|ไก่สับ|ไข่|ขิง|ซีอิ๊วขาว', 20, '', ''],
-  ['B03', 'ไข่เจียวหมูสับ + ข้าวสวย', 'bl', 'gp', 'eg fi', 'ไข่|หมูสับ|ข้าว|น้ำปลา', 10, 't', ''],
-  ['B04', 'ข้าวไข่ดาว + แตงกวา', 'b', 'gpv', 'eg so wh', 'ข้าว|ไข่|แตงกวา|ซีอิ๊วขาว', 10, '', ''],
-  ['B05', 'ข้าวเหนียวหมูทอด', 'bl', 'gp', 'sh so wh', 'ข้าวเหนียว|หมู|กระเทียม|ซอสหอยนางรม', 20, 'n', 'หมักหมูไว้ตั้งแต่คืนก่อน เช้าทอดอย่างเดียว'],
-  ['B06', 'ขนมปังไข่ (French toast) + กล้วย', 'b', 'gpv', 'wh eg mk', 'ขนมปัง|ไข่|นม|กล้วย', 15, '', ''],
-  ['B07', 'ข้าวโอ๊ตต้มนม + กล้วย', 'b', 'gpv', 'mk', 'ข้าวโอ๊ต|นม|กล้วย', 10, '', 'ข้าวโอ๊ตบางยี่ห้อปนเปื้อนกลูเตน ถ้าลูกแพ้ให้เลือกแบบ gluten-free'],
-  ['B08', 'Overnight oats โยเกิร์ต + บลูเบอร์รี่', 'b', 'gpv', 'mk', 'ข้าวโอ๊ต|โยเกิร์ต|นม|บลูเบอร์รี่', 5, 'n', 'ผสมใส่ขวดโหลแช่ตู้เย็นตั้งแต่คืนก่อน เช้าหยิบกินได้เลย'],
-  ['B09', 'แพนเค้ก + สตรอว์เบอร์รี', 'b', 'gpv', 'wh eg mk', 'แป้ง|ไข่|นม|สตรอว์เบอร์รี', 20, 'p', 'ทอดทีละเยอะแล้วแช่แข็ง เช้าเข้าเครื่องปิ้งขนมปัง 2 นาที'],
-  ['B10', 'ไข่คนกับขนมปังโฮลวีท + มะเขือเทศ', 'b', 'gpv', 'eg wh mk', 'ไข่|ขนมปัง|เนย|มะเขือเทศ', 10, '', ''],
-  ['B11', 'ซีเรียลโฮลเกรน + นม + กล้วย', 'b', 'gpv', 'wh mk', 'ซีเรียล|นม|กล้วย', 3, '', 'สำหรับเช้าที่รีบที่สุด'],
-  ['B12', 'ขนมปังทาเนยถั่ว + กล้วย', 'b', 'gpv', 'wh pn', 'ขนมปัง|เนยถั่ว|กล้วย', 5, '', 'กินที่บ้านเท่านั้น อย่าใส่กล่องข้าวไปโรงเรียนที่ห้ามถั่ว'],
-  ['B13', 'ไข่อบผักในถ้วยมัฟฟิน', 'bln', 'pv', 'eg mk', 'ไข่|ผักโขม|พริกหวาน|ชีส', 25, 'p', 'อบทีเดียว 12 ถ้วย เก็บในตู้เย็นได้ 3–4 วัน'],
-  ['B14', 'เบอร์ริโตไข่ชีส', 'b', 'gp', 'wh eg mk', 'ตอร์ติญ่า|ไข่|ชีส|ถั่วดำ', 15, '', ''],
-  ['B15', 'สมูทตี้กล้วยเบอร์รี่ + ขนมปังปิ้ง', 'b', 'gpv', 'mk wh', 'กล้วย|บลูเบอร์รี่|โยเกิร์ต|นม|ขนมปัง', 7, '', ''],
-  ['B16', 'ข้าวผัดไข่ใส่ผัก', 'bl', 'gpv', 'eg so wh', 'ข้าว|ไข่|แครอท|ข้าวโพด|ซีอิ๊วขาว', 15, 't', 'ใช้ข้าวค้างคืนจะผัดได้ร่วนกว่า'],
-  ['B17', 'ข้าวมันไก่', 'bl', 'gpv', 'so wh', 'ข้าว|ไก่|แตงกวา|ขิง|กระเทียม|ซีอิ๊วขาว', 40, 'p', 'ต้มไก่และหุงข้าวมันวันหยุด แบ่งกล่องแช่แข็งไว้'],
-  ['B18', 'ซาลาเปาหมูสับ + นม', 'b', 'gp', 'wh mk so', 'ซาลาเปา|นม', 10, '', 'ซาลาเปาแช่แข็ง นึ่งหรือเข้าไมโครเวฟ'],
-  ['B19', 'เบเกิลครีมชีส + แตงกวา', 'b', 'gpv', 'wh mk', 'เบเกิล|ครีมชีส|แตงกวา', 5, '', 'เบเกิลบางแบบโรยงา อ่านฉลาก'],
-  ['B20', 'โยเกิร์ต + กราโนล่า + ผลไม้', 'b', 'gpv', 'mk wh tn', 'โยเกิร์ต|กราโนล่า|สตรอว์เบอร์รี', 5, '', 'กราโนล่าหลายยี่ห้อมีถั่ว อ่านฉลาก'],
-  ['B21', 'ข้าวต้มปลา', 'b', 'gp', 'fi', 'ข้าว|ปลา|ขิง|ขึ้นฉ่าย', 20, '', 'เลาะก้างให้หมดก่อนให้ลูก'],
-  ['B22', 'ไข่ตุ๋นหมูสับ + ข้าว', 'b', 'gp', 'eg fi', 'ไข่|หมูสับ|ข้าว|น้ำปลา', 15, '', ''],
-  ['B23', 'ขนมปังอะโวคาโด + ไข่ต้ม', 'b', 'gpv', 'wh eg', 'ขนมปัง|อะโวคาโด|ไข่', 12, '', ''],
-  ['B24', 'มัฟฟินกล้วย + นม', 'bn', 'gpv', 'wh eg mk', 'แป้ง|กล้วย|ไข่|นม|เนย', 30, 'p', 'อบวันอาทิตย์ แช่แข็งได้ทั้งเดือน'],
-  ['B25', 'ข้าวหมูทอดกระเทียม', 'bl', 'gp', 'so wh fi', 'ข้าว|หมู|กระเทียม|ซีอิ๊วขาว|น้ำปลา', 15, 'n', 'หมักหมูคืนก่อน'],
+  ['B01', 'Rice porridge with ground pork', 'b', 'gp', 'so wh', 'rice|ground pork|ginger|green onion|soy sauce', 15, '', 'Use leftover rice; simmer in broth for 10 minutes'],
+  ['B02', 'Chicken congee with egg', 'b', 'gp', 'eg so wh', 'rice|ground chicken|eggs|ginger|soy sauce', 20, '', ''],
+  ['B03', 'Thai pork omelette + rice', 'bl', 'gp', 'eg fi', 'eggs|ground pork|rice|fish sauce', 10, 't', ''],
+  ['B04', 'Fried egg on rice + cucumber', 'b', 'gpv', 'eg so wh', 'rice|eggs|cucumber|soy sauce', 10, '', ''],
+  ['B05', 'Sticky rice with garlic pork', 'bl', 'gp', 'sh so wh', 'sticky rice|pork|garlic|oyster sauce', 20, 'n', 'Marinate the pork the night before; just fry it in the morning'],
+  ['B06', 'French toast + banana', 'b', 'gpv', 'wh eg mk', 'bread|eggs|milk|banana', 15, '', ''],
+  ['B07', 'Oatmeal with milk + banana', 'b', 'gpv', 'mk', 'oats|milk|banana', 10, '', 'Some oats contain gluten traces — pick gluten-free oats if needed'],
+  ['B08', 'Yogurt overnight oats + blueberries', 'b', 'gpv', 'mk', 'oats|yogurt|milk|blueberries', 5, 'n', 'Mix in a jar and refrigerate the night before; grab and eat'],
+  ['B09', 'Pancakes + strawberries', 'b', 'gpv', 'wh eg mk', 'flour|eggs|milk|strawberries', 20, 'p', 'Make a big batch and freeze; 2 minutes in the toaster'],
+  ['B10', 'Scrambled eggs on whole wheat toast + tomato', 'b', 'gpv', 'eg wh mk', 'eggs|bread|butter|tomato', 10, '', ''],
+  ['B11', 'Whole-grain cereal + milk + banana', 'b', 'gpv', 'wh mk', 'cereal|milk|banana', 3, '', 'For the busiest mornings'],
+  ['B12', 'Peanut butter toast + banana', 'b', 'gpv', 'wh pn', 'bread|peanut butter|banana', 5, '', 'Eat at home only — never in a nut-free school lunch'],
+  ['B13', 'Veggie egg muffin cups', 'bln', 'pv', 'eg mk', 'eggs|spinach|bell pepper|cheese', 25, 'p', 'Bake 12 at once; keeps 3–4 days in the fridge'],
+  ['B14', 'Egg and cheese breakfast burrito', 'b', 'gp', 'wh eg mk', 'tortilla|eggs|cheese|black beans', 15, '', ''],
+  ['B15', 'Banana berry smoothie + toast', 'b', 'gpv', 'mk wh', 'banana|blueberries|yogurt|milk|bread', 7, '', ''],
+  ['B16', 'Veggie egg fried rice', 'bl', 'gpv', 'eg so wh', 'rice|eggs|carrot|corn|soy sauce', 15, 't', 'Day-old rice fries up fluffier'],
+  ['B17', 'Hainanese chicken rice', 'bl', 'gpv', 'so wh', 'rice|chicken|cucumber|ginger|garlic|soy sauce', 40, 'p', 'Poach the chicken and cook the rice on the weekend; freeze in portions'],
+  ['B18', 'Pork bao + milk', 'b', 'gp', 'wh mk so', 'frozen bao|milk', 10, '', 'Frozen bao: steam or microwave'],
+  ['B19', 'Bagel with cream cheese + cucumber', 'b', 'gpv', 'wh mk', 'bagel|cream cheese|cucumber', 5, '', 'Some bagels have sesame — check the label'],
+  ['B20', 'Yogurt + granola + fruit', 'b', 'gpv', 'mk wh tn', 'yogurt|granola|strawberries', 5, '', 'Many granolas contain nuts — check the label'],
+  ['B21', 'Fish rice soup', 'b', 'gp', 'fi', 'rice|fish fillet|ginger|celery', 20, '', 'Remove every bone before serving'],
+  ['B22', 'Steamed egg with pork + rice', 'b', 'gp', 'eg fi', 'eggs|ground pork|rice|fish sauce', 15, '', ''],
+  ['B23', 'Avocado toast + boiled egg', 'b', 'gpv', 'wh eg', 'bread|avocado|eggs', 12, '', ''],
+  ['B24', 'Banana muffins + milk', 'bn', 'gpv', 'wh eg mk', 'flour|banana|eggs|milk|butter', 30, 'p', 'Bake on Sunday; freezes for a month'],
+  ['B25', 'Garlic pork on rice', 'bl', 'gp', 'so wh fi', 'rice|pork|garlic|soy sauce|fish sauce', 15, 'n', 'Marinate the pork the night before'],
 
-  ['L01', 'ไก่อบกระเทียม + ข้าว + บร็อคโคลี', 'l', 'gpv', 'sh so wh', 'ไก่|กระเทียม|ซอสหอยนางรม|ข้าว|บร็อคโคลี', 25, 'n', 'หมักไก่คืนก่อน'],
-  ['L02', 'พาสต้าซอสมะเขือเทศไก่บด', 'l', 'gpv', 'wh mk', 'พาสต้า|ซอสมะเขือเทศ|ไก่บด|ชีส', 20, 't', ''],
-  ['L03', 'มักกะโรนีชีส + บร็อคโคลี', 'l', 'gpv', 'wh mk', 'มักกะโรนี|ชีส|นม|บร็อคโคลี', 20, 't', ''],
-  ['L04', 'แซนด์วิชแฮมชีส + ผักกาด', 'l', 'gpv', 'wh mk', 'ขนมปัง|แฮม|ชีส|ผักกาดหอม', 5, '', ''],
-  ['L05', 'แรปไก่ผักกาด', 'l', 'gpv', 'wh eg', 'ตอร์ติญ่า|ไก่|ผักกาดหอม|แครอท|มายองเนส', 10, '', 'ใช้ไก่ที่เหลือจากมื้อเย็น'],
-  ['L06', 'แซนด์วิชสลัดไข่', 'l', 'gp', 'wh eg', 'ขนมปัง|ไข่|มายองเนส', 15, 'n', 'ต้มไข่ไว้คืนก่อน'],
-  ['L07', 'ข้าวปั้นทูน่ามายองเนส', 'l', 'gp', 'fi eg', 'ข้าว|ทูน่า|มายองเนส|สาหร่าย', 15, '', 'แยกแผ่นสาหร่ายไว้ ห่อตอนกินจะกรอบ'],
-  ['L08', 'เควซาดิยาไก่ชีส', 'l', 'gpv', 'wh mk', 'ตอร์ติญ่า|ไก่|ชีส|พริกหวาน', 12, '', ''],
-  ['L09', 'มินิพิซซ่าโฮมเมด', 'l', 'gpv', 'wh mk', 'ขนมปังพิต้า|ซอสมะเขือเทศ|ชีส|แฮม|พริกหวาน', 20, 'p', 'อบวันหยุด แช่แข็งไว้ กินเย็นได้'],
-  ['L10', 'ไข่ม้วนญี่ปุ่น + ข้าว', 'l', 'gpv', 'eg', 'ไข่|ข้าว|แครอท|ต้นหอม', 15, '', ''],
-  ['L11', 'มีทบอลซอสมะเขือเทศ + พาสต้า', 'l', 'gpv', 'eg wh', 'เนื้อบด|ไข่|เกล็ดขนมปัง|พาสต้า|ซอสมะเขือเทศ', 40, 'pt', 'ปั้นทีละเยอะแล้วแช่แข็ง เช้าอุ่นใส่กระติกร้อน'],
-  ['L12', 'ผัดซีอิ๊วเส้นใหญ่ไก่', 'l', 'gpv', 'eg so wh', 'เส้นใหญ่|ไก่|ไข่|บร็อคโคลี|ซีอิ๊วดำ', 20, 't', ''],
-  ['L13', 'นักเก็ตไก่อบ + ข้าว', 'l', 'gp', 'wh eg', 'ไก่|เกล็ดขนมปัง|ไข่|ข้าว', 35, 'p', 'อบแล้วแช่แข็ง เช้าอบซ้ำ 10 นาที'],
-  ['L14', 'ไข่พะโล้ + ข้าว', 'l', 'gp', 'eg so wh', 'ไข่|หมู|ซีอิ๊วดำ|ข้าว', 60, 'pt', 'ต้มหม้อใหญ่วันอาทิตย์ อุ่นกินได้ 3 วัน'],
-  ['L15', 'แกงจืดเต้าหู้หมูสับ + ข้าว', 'l', 'gpv', 'so wh', 'เต้าหู้|หมูสับ|ผักกาดขาว|ข้าว|ซีอิ๊วขาว', 20, 't', ''],
-  ['L16', 'ไก่เทอริยากิ + ข้าว + บร็อคโคลี', 'l', 'gpv', 'so wh se', 'ไก่|ซีอิ๊วขาว|ข้าว|บร็อคโคลี|งา', 20, '', ''],
-  ['L17', 'แซลมอนอบ + ข้าว', 'l', 'gp', 'fi', 'แซลมอน|ข้าว|มะนาว', 20, 'n', 'อบคืนก่อน เช้าใส่กล่อง'],
-  ['L18', 'ฮัมมัส + พิต้า + ผักแท่ง', 'l', 'gpv', 'se wh', 'ฮัมมัส|ขนมปังพิต้า|แครอท|แตงกวา', 5, '', 'โปรตีนแบบไม่มีถั่วลิสง (ฮัมมัสมีงา)'],
-  ['L19', 'ชิลลี่เนื้อถั่วแดง', 'l', 'pv', '', 'เนื้อบด|ถั่วแดง|มะเขือเทศ|ข้าวโพด', 45, 'pt', 'ทำหม้อใหญ่แช่แข็งเป็นกล่อง'],
-  ['L20', 'ซุปไก่เส้นพาสต้า', 'l', 'gpv', 'wh', 'ไก่|พาสต้า|แครอท|ขึ้นฉ่าย', 30, 't', ''],
-  ['L21', 'แซนด์วิชเนยเมล็ดทานตะวัน + แยม', 'l', 'gp', 'wh', 'ขนมปัง|เนยเมล็ดทานตะวัน|แยม', 5, '', 'ใช้แทนเนยถั่วในโรงเรียนที่ห้ามถั่วได้'],
-  ['L22', 'ข้าวกะเพราไก่ (ไม่เผ็ด)', 'l', 'gp', 'so wh sh fi', 'ไก่สับ|ใบกะเพรา|ข้าว|ซอสหอยนางรม|น้ำปลา', 15, 't', ''],
-  ['L23', 'สลัดพาสต้าทูน่า', 'l', 'gpv', 'wh fi eg', 'พาสต้า|ทูน่า|ข้าวโพด|มายองเนส', 15, 'n', 'กินเย็นได้ เหมาะกับกล่องข้าว'],
+  ['L01', 'Garlic baked chicken + rice + broccoli', 'l', 'gpv', 'sh so wh', 'chicken|garlic|oyster sauce|rice|broccoli', 25, 'n', 'Marinate the chicken the night before'],
+  ['L02', 'Pasta with tomato sauce and ground chicken', 'l', 'gpv', 'wh mk', 'pasta|tomato sauce|ground chicken|cheese', 20, 't', ''],
+  ['L03', 'Mac and cheese + broccoli', 'l', 'gpv', 'wh mk', 'macaroni|cheese|milk|broccoli', 20, 't', ''],
+  ['L04', 'Ham and cheese sandwich + lettuce', 'l', 'gpv', 'wh mk', 'bread|ham|cheese|lettuce', 5, '', ''],
+  ['L05', 'Chicken lettuce wrap', 'l', 'gpv', 'wh eg', 'tortilla|chicken|lettuce|carrot|mayonnaise', 10, '', 'Use leftover chicken from dinner'],
+  ['L06', 'Egg salad sandwich', 'l', 'gp', 'wh eg', 'bread|eggs|mayonnaise', 15, 'n', 'Boil the eggs the night before'],
+  ['L07', 'Tuna mayo rice balls', 'l', 'gp', 'fi eg', 'rice|tuna|mayonnaise|nori', 15, '', 'Pack the nori separately and wrap at lunch so it stays crisp'],
+  ['L08', 'Chicken and cheese quesadilla', 'l', 'gpv', 'wh mk', 'tortilla|chicken|cheese|bell pepper', 12, '', ''],
+  ['L09', 'Homemade mini pizzas', 'l', 'gpv', 'wh mk', 'pita|tomato sauce|cheese|ham|bell pepper', 20, 'p', 'Bake on the weekend and freeze; fine eaten cold'],
+  ['L10', 'Japanese rolled omelette + rice', 'l', 'gpv', 'eg', 'eggs|rice|carrot|green onion', 15, '', ''],
+  ['L11', 'Meatballs in tomato sauce + pasta', 'l', 'gpv', 'eg wh', 'ground beef|eggs|breadcrumbs|pasta|tomato sauce', 40, 'pt', 'Roll a big batch and freeze; reheat into a thermos in the morning'],
+  ['L12', 'Pad see ew with chicken', 'l', 'gpv', 'eg so wh', 'wide rice noodles|chicken|eggs|broccoli|dark soy sauce', 20, 't', ''],
+  ['L13', 'Baked chicken nuggets + rice', 'l', 'gp', 'wh eg', 'chicken|breadcrumbs|eggs|rice', 35, 'p', 'Bake and freeze; re-bake 10 minutes in the morning'],
+  ['L14', 'Thai five-spice eggs and pork + rice', 'l', 'gp', 'eg so wh', 'eggs|pork|dark soy sauce|rice', 60, 'pt', 'Cook a big pot on Sunday; reheats for 3 days'],
+  ['L15', 'Tofu and pork clear soup + rice', 'l', 'gpv', 'so wh', 'tofu|ground pork|napa cabbage|rice|soy sauce', 20, 't', ''],
+  ['L16', 'Chicken teriyaki + rice + broccoli', 'l', 'gpv', 'so wh se', 'chicken|soy sauce|rice|broccoli|sesame seeds', 20, '', ''],
+  ['L17', 'Baked salmon + rice', 'l', 'gp', 'fi', 'salmon|rice|lime', 20, 'n', 'Bake the night before; pack in the morning'],
+  ['L18', 'Hummus + pita + veggie sticks', 'l', 'gpv', 'se wh', 'hummus|pita|carrot|cucumber', 5, '', 'Peanut-free protein (hummus has sesame)'],
+  ['L19', 'Beef and bean chili', 'l', 'pv', '', 'ground beef|kidney beans|tomato|corn', 45, 'pt', 'Make a big pot and freeze in portions'],
+  ['L20', 'Chicken noodle soup', 'l', 'gpv', 'wh', 'chicken|pasta|carrot|celery', 30, 't', ''],
+  ['L21', 'Sunflower seed butter and jam sandwich', 'l', 'gp', 'wh', 'bread|sunflower seed butter|jam', 5, '', 'A nut-free school swap for peanut butter'],
+  ['L22', 'Thai basil chicken on rice (not spicy)', 'l', 'gp', 'so wh sh fi', 'ground chicken|thai basil|rice|oyster sauce|fish sauce', 15, 't', ''],
+  ['L23', 'Tuna pasta salad', 'l', 'gpv', 'wh fi eg', 'pasta|tuna|corn|mayonnaise', 15, 'n', 'Good cold — great for lunchboxes'],
 
-  ['S01', 'แอปเปิ้ลหั่น', 's', 'v', '', 'แอปเปิ้ล', 3, '', 'แช่น้ำเกลืออ่อนๆ 1 นาที กันสีดำ'],
-  ['S02', 'องุ่น', 's', 'v', '', 'องุ่น', 2, 'c', ''],
-  ['S03', 'แครอท + แตงกวาแท่ง', 's', 'v', '', 'แครอท|แตงกวา', 5, 'c', ''],
-  ['S04', 'กล้วย', 's', 'v', '', 'กล้วย', 1, '', ''],
-  ['S05', 'ส้มแมนดาริน', 's', 'v', '', 'ส้ม', 1, '', ''],
-  ['S06', 'สตรอว์เบอร์รี', 's', 'v', '', 'สตรอว์เบอร์รี', 2, 'c', ''],
-  ['S07', 'บลูเบอร์รี่', 's', 'v', '', 'บลูเบอร์รี่', 1, 'c', ''],
-  ['S08', 'แตงโม / แคนตาลูป', 's', 'v', '', 'แตงโม', 5, '', ''],
-  ['S09', 'มะเขือเทศเชอร์รี', 's', 'v', '', 'มะเขือเทศเชอร์รี', 2, 'c', ''],
-  ['S10', 'บร็อคโคลีลวก', 's', 'v', '', 'บร็อคโคลี', 5, '', ''],
-  ['S11', 'ข้าวโพดหวาน', 's', 'v', '', 'ข้าวโพด', 5, '', ''],
-  ['S12', 'ถั่วลันเตาหวาน', 's', 'v', '', 'ถั่วลันเตา', 2, 'c', ''],
-  ['S13', 'พริกหวานหั่นแท่ง', 's', 'v', '', 'พริกหวาน', 3, '', ''],
-  ['S14', 'ลูกแพร์', 's', 'v', '', 'ลูกแพร์', 2, '', ''],
-  ['S15', 'กีวี', 's', 'v', '', 'กีวี', 3, '', ''],
-  ['S16', 'มะม่วง', 's', 'v', '', 'มะม่วง', 3, '', ''],
-  ['S17', 'แอปเปิ้ลซอส (ถ้วย)', 's', 'v', '', 'แอปเปิ้ลซอส', 1, '', ''],
+  ['S01', 'Apple slices', 's', 'v', '', 'apple', 3, '', 'Soak 1 minute in lightly salted water so they don\'t brown'],
+  ['S02', 'Grapes', 's', 'v', '', 'grapes', 2, 'c', ''],
+  ['S03', 'Carrot + cucumber sticks', 's', 'v', '', 'carrot|cucumber', 5, 'c', ''],
+  ['S04', 'Banana', 's', 'v', '', 'banana', 1, '', ''],
+  ['S05', 'Mandarin orange', 's', 'v', '', 'mandarin', 1, '', ''],
+  ['S06', 'Strawberries', 's', 'v', '', 'strawberries', 2, 'c', ''],
+  ['S07', 'Blueberries', 's', 'v', '', 'blueberries', 1, 'c', ''],
+  ['S08', 'Watermelon / cantaloupe', 's', 'v', '', 'watermelon', 5, '', ''],
+  ['S09', 'Cherry tomatoes', 's', 'v', '', 'cherry tomatoes', 2, 'c', ''],
+  ['S10', 'Steamed broccoli', 's', 'v', '', 'broccoli', 5, '', ''],
+  ['S11', 'Sweet corn', 's', 'v', '', 'corn', 5, '', ''],
+  ['S12', 'Snap peas', 's', 'v', '', 'green peas', 2, 'c', ''],
+  ['S13', 'Bell pepper strips', 's', 'v', '', 'bell pepper', 3, '', ''],
+  ['S14', 'Pear', 's', 'v', '', 'pear', 2, '', ''],
+  ['S15', 'Kiwi', 's', 'v', '', 'kiwi', 3, '', ''],
+  ['S16', 'Mango', 's', 'v', '', 'mango', 3, '', ''],
+  ['S17', 'Applesauce cup', 's', 'v', '', 'applesauce', 1, '', ''],
 
-  ['N01', 'ชีสแท่ง', 'n', 'p', 'mk', 'ชีส', 1, '', ''],
-  ['N02', 'โยเกิร์ตถ้วย', 'n', 'p', 'mk', 'โยเกิร์ต', 1, '', ''],
-  ['N03', 'แครกเกอร์โฮลเกรน', 'n', 'g', 'wh', 'แครกเกอร์', 1, '', ''],
-  ['N04', 'ป๊อปคอร์น', 'n', 'g', '', 'ข้าวโพดคั่ว', 5, 'x', ''],
-  ['N05', 'ไข่ต้ม', 'n', 'p', 'eg', 'ไข่', 10, 'n', ''],
-  ['N06', 'ถั่วแระญี่ปุ่น (เอดามาเมะ)', 'n', 'pv', 'so', 'เอดามาเมะ', 5, 'c', ''],
-  ['N07', 'ข้าวพองแผ่น', 'n', 'g', '', 'ข้าวพอง', 1, '', ''],
-  ['N08', 'กราโนล่าบาร์ (แบบไม่มีถั่ว)', 'n', 'g', 'wh', 'กราโนล่าบาร์', 1, '', 'เลือกยี่ห้อที่ระบุ nut-free'],
-  ['N09', 'ฮัมมัส + แครกเกอร์', 'n', 'pg', 'se wh', 'ฮัมมัส|แครกเกอร์', 2, '', ''],
-  ['N10', 'สาหร่ายอบ', 'n', '', 'so se', 'สาหร่ายอบ', 1, '', ''],
-  ['N11', 'ถั่วลูกไก่อบกรอบ', 'n', 'p', '', 'ถั่วลูกไก่', 30, 'px', ''],
-  ['N12', 'บอลข้าวโอ๊ตเนยทานตะวัน', 'n', 'gp', '', 'ข้าวโอ๊ต|เนยเมล็ดทานตะวัน|น้ำผึ้ง', 15, 'p', 'ปั้นไว้ทั้งสัปดาห์ (ห้ามให้น้ำผึ้งเด็กต่ำกว่า 1 ขวบ)'],
-  ['N13', 'เพรทเซลจิ๋ว', 'n', 'g', 'wh', 'เพรทเซล', 1, '', ''],
-  ['N14', 'นมกล่อง', 'n', 'p', 'mk', 'นม', 1, '', ''],
-  ['N15', 'ลูกเกด', 'n', 'v', '', 'ลูกเกด', 1, 'c', '']
+  ['N01', 'Cheese stick', 'n', 'p', 'mk', 'cheese', 1, '', ''],
+  ['N02', 'Yogurt cup', 'n', 'p', 'mk', 'yogurt', 1, '', ''],
+  ['N03', 'Whole-grain crackers', 'n', 'g', 'wh', 'crackers', 1, '', ''],
+  ['N04', 'Popcorn', 'n', 'g', '', 'popcorn', 5, 'x', ''],
+  ['N05', 'Boiled egg', 'n', 'p', 'eg', 'eggs', 10, 'n', ''],
+  ['N06', 'Edamame', 'n', 'pv', 'so', 'edamame', 5, 'c', ''],
+  ['N07', 'Rice cakes', 'n', 'g', '', 'rice cakes', 1, '', ''],
+  ['N08', 'Granola bar (nut-free)', 'n', 'g', 'wh', 'granola bar', 1, '', 'Pick a brand labelled nut-free'],
+  ['N09', 'Hummus + crackers', 'n', 'pg', 'se wh', 'hummus|crackers', 2, '', ''],
+  ['N10', 'Roasted seaweed snacks', 'n', '', 'so se', 'roasted seaweed', 1, '', ''],
+  ['N11', 'Crispy roasted chickpeas', 'n', 'p', '', 'chickpeas', 30, 'px', ''],
+  ['N12', 'Oat sunflower butter energy balls', 'n', 'gp', '', 'oats|sunflower seed butter|honey', 15, 'p', 'Roll a week\'s worth (no honey for babies under 1)'],
+  ['N13', 'Mini pretzels', 'n', 'g', 'wh', 'pretzels', 1, '', ''],
+  ['N14', 'Milk box', 'n', 'p', 'mk', 'milk', 1, '', ''],
+  ['N15', 'Raisins', 'n', 'v', '', 'raisins', 1, 'c', '']
 ].map(([id, name, slots, g, a, ing, mins, f, tip]) => ({ id, name, slots, g, a: a ? a.split(' ') : [], ing: ing.split('|'), mins, f, tip, builtin: true }));
 
-const KF_SLOTS = { b: 'มื้อเช้า', lm: 'จานหลัก', ls: 'ผัก-ผลไม้', ln: 'ของว่าง' };
+const KF_SLOTS = { b: 'Breakfast', lm: 'Main', ls: 'Veg & fruit', ln: 'Snack' };
 const KF_SLOT_TYPE = { b: 'b', lm: 'l', ls: 's', ln: 'n' };
-const KF_TYPE_LABEL = { b: '🌅 มื้อเช้า', l: '🍱 จานหลักกล่องข้าว', s: '🥕 ผัก-ผลไม้', n: '🧃 ของว่าง' };
-const KF_RATE = { all: '😋 หมด', half: '🙂 ครึ่งๆ', none: '🙅 ไม่กิน' };
+const KF_TYPE_LABEL = { b: '🌅 Breakfast', l: '🍱 Lunchbox main', s: '🥕 Veg & fruit', n: '🧃 Snack' };
+const KF_RATE = { all: '😋 Ate it all', half: '🙂 Half', none: '🙅 Didn\'t eat' };
 const KF_EMOJI = ['👧', '👦', '🧒', '👶', '👧🏻', '👦🏻'];
-const KF_MODELS = { 'claude-haiku-5-5': 'Haiku 5.5 (เร็ว ถูก)', 'claude-sonnet-5-5': 'Sonnet 5.5 (ละเอียดกว่า)' };
+const KF_MODELS = { 'claude-haiku-5-5': 'Haiku 5.5 (fast, cheap)', 'claude-sonnet-5-5': 'Sonnet 5.5 (more detailed)' };
 
 // ---------- State ----------
 const KF = {
@@ -154,7 +171,7 @@ const KF = {
   hid: null, unsub: null, remote: 'off',
   ai: { type: 'l', busy: false, list: [], err: '', note: '', useStock: true }
 };
-function kfSave() { try { localStorage.setItem('kidFood', JSON.stringify(KF.docs)); } catch (e) { toast('บันทึกข้อมูลอาหารลูกไม่สำเร็จ'); } }
+function kfSave() { try { localStorage.setItem('kidFood', JSON.stringify(KF.docs)); } catch (e) { toast('Could not save Kid Meals data'); } }
 function kfTabVisible() { return localStorage.getItem('kfShowTab') !== '0'; }
 
 // ---------- Sync (one Firestore subcollection: households/{hid}/kidfood) ----------
@@ -214,14 +231,14 @@ const kfStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const kfAdd = (s, n) => { const d = kfD(s); d.setDate(d.getDate() + n); return kfStr(d); };
 const kfDays = (a, b) => Math.round((kfD(a) - kfD(b)) / 86400000);
 const kfIsSchool = s => { const w = kfD(s).getDay(); return w >= 1 && w <= 5; };
-const kfFmt = (s, o) => kfD(s).toLocaleDateString('th-TH', o || { weekday: 'long', day: 'numeric', month: 'short' });
+const kfFmt = (s, o) => kfD(s).toLocaleDateString('en-CA', o || { weekday: 'long', day: 'numeric', month: 'short' });
 function kfWeekStart() {
   const t = todayStr(), w = kfD(t).getDay();
   return kfAdd(kfAdd(t, w === 0 ? 1 : w === 6 ? 2 : 1 - w), 7 * KF.weekOff);   // weekend → plan next week
 }
 function kfDateLabel(s) {
   const d = kfDays(s, todayStr());
-  return d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : d === -1 ? 'เมื่อวาน' : kfFmt(s, { weekday: 'short' });
+  return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : kfFmt(s, { weekday: 'short' });
 }
 
 // ---------- Kids ----------
@@ -234,12 +251,12 @@ function kfAgeText(k) {
   const a = kfAge(k);
   if (a === null) return '';
   const y = Math.floor(a), mo = Math.round((a - y) * 12);
-  return y < 3 && mo ? `${y} ขวบ ${mo} เดือน` : `${y} ขวบ`;
+  return y < 3 && mo ? `${y} yr ${mo} mo` : `${y} yr${y === 1 ? '' : 's'}`;
 }
 function kfPortion(k) {
   const a = kfAge(k);
   if (a === null) return '';
-  return a < 4 ? 'จานเล็ก (ตัดชิ้นเล็ก)' : a < 9 ? 'จานเด็ก' : a < 14 ? 'จานเกือบผู้ใหญ่' : 'จานผู้ใหญ่';
+  return a < 4 ? 'small plate (cut small)' : a < 9 ? 'kid plate' : a < 14 ? 'near-adult plate' : 'adult plate';
 }
 
 // ---------- Safety ----------
@@ -257,12 +274,12 @@ const kfAvoidHit = (k, m) => (k.avoid || []).find(w => w && (m.name + ' ' + (m.i
 
 function kfSafe(k, m, type, date) {
   const bad = (m.a || []).filter(a => (k.allergies || []).includes(a));
-  if (bad.length) return { ok: false, why: 'มี' + bad.map(a => KF_ALLERGENS[a].split(' ')[1]).join(', ') };
-  if (k.nutFree && type !== 'b' && kfIsSchool(date) && (m.a || []).some(a => a === 'pn' || a === 'tn')) return { ok: false, why: 'โรงเรียนห้ามถั่ว' };
+  if (bad.length) return { ok: false, why: 'contains ' + bad.map(a => KF_ALLERGENS[a].replace(/^\S+\s/, '')).join(', ') };
+  if (k.nutFree && type !== 'b' && kfIsSchool(date) && (m.a || []).some(a => a === 'pn' || a === 'tn')) return { ok: false, why: 'nut-free school' };
   const hit = kfAvoidHit(k, m);
-  if (hit) return { ok: false, why: `ไม่กิน${hit}` };
+  if (hit) return { ok: false, why: `won't eat ${hit}` };
   const age = kfAge(k);
-  if (age !== null && age < 4 && (m.f || '').includes('x')) return { ok: false, why: 'เสี่ยงติดคอสำหรับเด็กต่ำกว่า 4 ขวบ' };
+  if (age !== null && age < 4 && (m.f || '').includes('x')) return { ok: false, why: 'choking risk for under-4s' };
   return { ok: true };
 }
 
@@ -276,7 +293,7 @@ const kfSingular = w => w.length > 3 && w.endsWith('es') && !w.endsWith('ees') ?
 function kfMatchScore(item, key) {
   const nk = kfNorm(key), nm = kfNorm(item.name);
   if (!nk) return 0;
-  if ((item.tags || []).some(t => kfNorm(t) === nk)) return 5;          // the "ชื่อเรียก" the family typed in
+  if ((item.tags || []).some(t => kfNorm(t) === nk)) return 5;          // the "Also called" names the family typed in
   if (nm === nk) return 4;
   if (/[a-z]/.test(nk)) {                                                  // English: whole words, plural-tolerant ("Extra Large Eggs" ⇢ egg)
     const kw = kfWords(key), iw = kfWords(item.name);
@@ -291,12 +308,13 @@ function kfMatchScore(item, key) {
   return 0;
 }
 function kfFindItem(ing) {
-  const keys = [ing, ...(KF_ALIAS[ing] || [])];
+  const keys = [ing, ...(KF_ALIAS[String(ing).toLowerCase()] || [])];
   let best = null, score = 0;
   items.forEach(i => keys.forEach(k => {
-    const sc = kfMatchScore(i, k);
-    // among equal matches prefer something still in stock
-    if (sc > score || (sc === score && sc > 0 && best && !(best.amount > 0) && i.amount > 0)) { score = sc; best = i; }
+    let sc = kfMatchScore(i, k);
+    // among good matches (whole word or better) prefer something still in stock: "Extra Large Eggs" (have) beats "ไข่ไก่" (out)
+    if (sc >= 3 && (isMisc(i) ? !i.want : i.amount > 0)) sc += 2;
+    if (sc > score) { score = sc; best = i; }
   }));
   return best;
 }
@@ -304,10 +322,10 @@ function kfFindItem(ing) {
 function kfHave(ing) {
   const it = kfFindItem(ing);
   if (it) return (isMisc(it) ? !it.want : it.amount > 0 && !it.want) ? 'have' : 'out';
-  return KF_PANTRY.has(ing) ? 'pantry' : 'none';
+  return KF_PANTRY.has(String(ing).toLowerCase()) ? 'pantry' : 'none';
 }
 function kfStockFrac(m) {
-  const ing = (m.ing || []).filter(i => !KF_PANTRY.has(i));
+  const ing = (m.ing || []).filter(i => !KF_PANTRY.has(String(i).toLowerCase()));
   if (!ing.length) return 1;
   return ing.filter(i => kfHave(i) === 'have').length / ing.length;
 }
@@ -420,7 +438,7 @@ function kfWeekGo(n) { KF.weekOff += n; render(); }
 function kfFillDay(date, kidId) {
   const r = kfFill([date], { kidId });
   render();
-  toast(r.empty ? `จัดเมนูแล้ว — บางช่องหาเมนูที่ปลอดภัยไม่ได้ ลองเพิ่มเมนูของคุณเอง` : r.n ? 'จัดเมนูให้แล้ว ✨' : 'ทุกมื้อมีเมนูแล้ว');
+  toast(r.empty ? `Menus planned — no safe menu for some slots; try adding your own` : r.n ? 'Menus planned ✨' : 'Every meal already has a menu');
 }
 function kfReroll(date, kidId, slot) {
   const p = kfPlan(date, kidId), cur = p && p[slot];
@@ -428,7 +446,7 @@ function kfReroll(date, kidId, slot) {
   const ctx = { stats: kfStats(kidId), used: new Set(cur ? [cur] : []), stock: {}, slot, needGroups: kfNeed(p, slot) };
   const list = kfMenus().filter(m => m.slots.includes(type) && m.id !== cur && kfSafe(k, m, type, date).ok);
   const m = kfPick(list, m => kfWeight(k, m, date, ctx));
-  if (!m) { toast('ไม่มีเมนูอื่นที่ปลอดภัยสำหรับลูกคนนี้'); return; }
+  if (!m) { toast('No other safe menu for this child'); return; }
   kfSetSlot(date, kidId, slot, m.id); render();
 }
 function kfRate(date, kidId, slot, v) {
@@ -439,25 +457,25 @@ function kfRate(date, kidId, slot, v) {
 }
 function kfWeekFill(force) {
   const start = kfWeekStart(), days = [0, 1, 2, 3, 4].map(i => kfAdd(start, i));
-  if (force && !confirm('สุ่มใหม่ทั้งสัปดาห์ (จ–ศ)? เมนูที่เลือกไว้จะถูกแทนที่')) return;
+  if (force && !confirm('Re-plan the whole week (Mon–Fri)? Menus already chosen will be replaced')) return;
   const r = kfFill(days, { force });
   render();
-  toast(r.n ? `จัดเมนู ${r.n} แผนแล้ว ✨` : 'ทุกวันมีเมนูครบแล้ว');
+  toast(r.n ? `Planned ${r.n} meal${r.n === 1 ? '' : 's'} ✨` : 'Every day is already planned');
 }
 
 // ---------- Views ----------
 function viewKidFood() {
-  const segs = [['today', '📅 รายวัน'], ['week', '🗓️ สัปดาห์'], ['menus', '📖 เมนู'], ['kids', '👧 ลูก']];
+  const segs = [['today', '📅 Day'], ['week', '🗓️ Week'], ['menus', '📖 Menus'], ['kids', '👧 Kids']];
   const head = `<div class="seg kfseg">${segs.map(([k, l]) => `<button class="${KF.sub === k ? 'on' : ''}" onclick="kfGo('${k}')">${l}</button>`).join('')}</div>`;
-  const banner = KF.remote === 'norules' ? `<div class="kfwarn">☁️ ข้อมูลอาหารลูกยังไม่ Sync กับครอบครัว: เจ้าของบ้านต้องอัปเดต Firestore Rules ก่อน (ดูไฟล์ firestore.rules) ตอนนี้เก็บไว้ในเครื่องนี้ แล้วจะส่งขึ้นให้เองเมื่อ Rules พร้อม</div>` : '';
+  const banner = KF.remote === 'norules' ? `<div class="kfwarn">☁️ Kid Meals isn't syncing with your household yet: the household owner needs to update the Firestore Rules (see firestore.rules). It's saved on this device and will upload by itself once the rules are ready</div>` : '';
   const body = { today: kfViewToday, week: kfViewWeek, menus: kfViewMenus, kids: kfViewKids }[KF.sub]();
   return head + banner + body;
 }
 
 function kfNoKids() {
-  return `<div class="empty big"><span>🍱</span><br>วางแผนมื้อเช้าและกล่องข้าวให้ลูก</div>
-    <div class="hint" style="text-align:center">เพิ่มลูกก่อน (อายุ อาหารที่แพ้ อาหารที่ไม่กิน)<br>แล้วแอปจะจัดเมนูให้ครบหมู่และไม่ซ้ำกัน</div>
-    <button class="btn blue" onclick="kfKidSheet()">➕ เพิ่มลูก</button>`;
+  return `<div class="empty big"><span>🍱</span><br>Plan breakfasts and lunchboxes for your kids</div>
+    <div class="hint" style="text-align:center">Add your kids first (age, allergies, foods they won't eat)<br>and the app plans balanced menus without repeats</div>
+    <button class="btn blue" onclick="kfKidSheet()">➕ Add a child</button>`;
 }
 
 function kfMeter(p) {
@@ -472,11 +490,11 @@ function kfMenuMeta(m, k) {
   if (!m) return '';
   const age = kfAge(k), bits = [];
   if (m.g) bits.push([...m.g].map(g => KF_GROUPS[g].split(' ')[0]).join(''));
-  if (m.mins) bits.push(`⏱ ${m.mins} นาที`);
-  if ((m.f || '').includes('t')) bits.push('🔥 ใส่กระติกร้อน');
-  if ((m.f || '').includes('n')) bits.push('🌙 เตรียมคืนก่อน');
-  if ((m.f || '').includes('p')) bits.push('🧊 ทำล่วงหน้าได้');
-  if (age !== null && age < 4 && (m.f || '').includes('c')) bits.push('✂️ หั่นชิ้นเล็ก/ผ่าตามยาว');
+  if (m.mins) bits.push(`⏱ ${m.mins} min`);
+  if ((m.f || '').includes('t')) bits.push('🔥 hot thermos');
+  if ((m.f || '').includes('n')) bits.push('🌙 prep the night before');
+  if ((m.f || '').includes('p')) bits.push('🧊 make ahead');
+  if (age !== null && age < 4 && (m.f || '').includes('c')) bits.push('✂️ cut small / quarter lengthwise');
   return bits.join(' · ');
 }
 
@@ -488,11 +506,11 @@ function kfSlotRow(date, k, p, slot, label) {
   return `<div class="kfslot">
       <div class="kfslot-main" onclick="${m ? `kfMenuSheet('${m.id}')` : `kfChoose('${date}','${k.id}','${slot}')`}">
         ${label ? `<div class="kflab">${label}</div>` : ''}
-        <div class="name">${m ? esc(m.name) : gone ? '<span style="color:var(--muted)">(เมนูนี้ถูกลบแล้ว)</span>' : '<span style="color:var(--muted)">— แตะเพื่อเลือก —</span>'}</div>
+        <div class="name">${m ? esc(m.name) : gone ? '<span style="color:var(--muted)">(this menu was deleted)</span>' : '<span style="color:var(--muted)">— tap to choose —</span>'}</div>
         ${m ? `<div class="meta">${kfMenuMeta(m, k)}</div>` : ''}
       </div>
-      <button class="kfbtn" onclick="kfReroll('${date}','${k.id}','${slot}')" aria-label="สุ่มใหม่">🔄</button>
-      <button class="kfbtn" onclick="kfChoose('${date}','${k.id}','${slot}')" aria-label="เลือกเอง">✏️</button>
+      <button class="kfbtn" onclick="kfReroll('${date}','${k.id}','${slot}')" aria-label="Shuffle">🔄</button>
+      <button class="kfbtn" onclick="kfChoose('${date}','${k.id}','${slot}')" aria-label="Choose">✏️</button>
     </div>
     ${rateable ? `<div class="kfrate">${Object.entries(KF_RATE).map(([v, l]) =>
       `<button class="${r === v ? 'on ' + v : ''}" onclick="kfRate('${date}','${k.id}','${slot}','${v}')">${l}</button>`).join('')}</div>` : ''}`;
@@ -509,37 +527,37 @@ function kfViewToday() {
   if (date === today) {
     const tm = kfAdd(today, 1), list = [];
     kids.forEach(k => { const p = kfPlan(tm, k.id); if (p) Object.keys(KF_SLOTS).forEach(s => { const m = kfMenu(p[s]); if (m && (m.f || '').includes('n') && !list.includes(m.name)) list.push(m.name); }); });
-    if (list.length) tonight = `<div class="kfwarn" onclick="kfDateGo(1)" style="cursor:pointer">🌙 <b>คืนนี้เตรียมไว้สำหรับพรุ่งนี้:</b> ${list.map(esc).join(', ')} ›</div>`;
+    if (list.length) tonight = `<div class="kfwarn" onclick="kfDateGo(1)" style="cursor:pointer">🌙 <b>Prep tonight for tomorrow:</b> ${list.map(esc).join(', ')} ›</div>`;
   }
   return `
     <div class="kfdate">
-      <button onclick="kfDateGo(-1)" aria-label="วันก่อน">‹</button>
-      <div><b>${kfFmt(date)}</b><small>${kfDateLabel(date)} · ${school ? '🎒 วันไปโรงเรียน' : '🏠 วันหยุด'}</small></div>
-      <button onclick="kfDateGo(1)" aria-label="วันถัดไป">›</button>
+      <button onclick="kfDateGo(-1)" aria-label="Previous day">‹</button>
+      <div><b>${kfFmt(date)}</b><small>${kfDateLabel(date)} · ${school ? '🎒 School day' : '🏠 Day off'}</small></div>
+      <button onclick="kfDateGo(1)" aria-label="Next day">›</button>
     </div>
-    ${date !== today ? `<div class="chips" style="justify-content:center;margin-top:-4px"><button class="chip" onclick="kfDateSet(todayStr())">กลับไปวันนี้</button></div>` : ''}
+    ${date !== today ? `<div class="chips" style="justify-content:center;margin-top:-4px"><button class="chip" onclick="kfDateSet(todayStr())">Back to today</button></div>` : ''}
     ${tonight}
-    ${missing ? `<button class="btn purple" style="margin:0 0 12px" onclick="kfFillDay('${date}')">✨ จัดเมนูให้${kfDateLabel(date)}</button>` : ''}
+    ${missing ? `<button class="btn purple" style="margin:0 0 12px" onclick="kfFillDay('${date}')">✨ Plan ${kfDateLabel(date).replace(/^(Today|Tomorrow|Yesterday)$/, w => w.toLowerCase())}</button>` : ''}
     ${kids.map(k => {
       const p = kfPlan(date, k.id);
       return `<div class="panel">
         <div class="kfhead"><span style="font-size:26px">${esc(k.emoji || '🧒')}</span>
           <div style="flex:1;min-width:0"><b>${esc(k.name)}</b><div class="meta">${[kfAgeText(k), kfPortion(k)].filter(Boolean).join(' · ')}</div></div>
-          <button class="kfbtn" onclick="kfFillDay('${date}','${k.id}')" aria-label="เติมเมนูที่ว่าง">✨</button></div>
-        ${(k.allergies || []).length || k.nutFree ? `<div style="margin:-2px 0 6px">${(k.allergies || []).map(a => `<span class="kfa">แพ้${KF_ALLERGENS[a].split(' ')[1]}</span>`).join('')}${k.nutFree ? '<span class="kfa nut">🏫 โรงเรียนห้ามถั่ว</span>' : ''}</div>` : ''}
+          <button class="kfbtn" onclick="kfFillDay('${date}','${k.id}')" aria-label="Fill empty slots">✨</button></div>
+        ${(k.allergies || []).length || k.nutFree ? `<div style="margin:-2px 0 6px">${(k.allergies || []).map(a => `<span class="kfa">${KF_ALLERGENS[a].replace(/^\S+\s/, '')} allergy</span>`).join('')}${k.nutFree ? '<span class="kfa nut">🏫 Nut-free school</span>' : ''}</div>` : ''}
         ${kfMeter(p)}
-        <div class="kfsec">🌅 มื้อเช้า</div>
+        <div class="kfsec">🌅 Breakfast</div>
         ${kfSlotRow(date, k, p, 'b', '')}
-        <div class="kfsec">${school ? '🎒 กล่องข้าวไปโรงเรียน' : '🍽️ มื้อกลางวัน'}</div>
-        ${kfSlotRow(date, k, p, 'lm', 'จานหลัก')}
-        ${kfSlotRow(date, k, p, 'ls', 'ผัก-ผลไม้')}
-        ${kfSlotRow(date, k, p, 'ln', 'ของว่าง')}
+        <div class="kfsec">${school ? '🎒 School lunchbox' : '🍽️ Lunch'}</div>
+        ${kfSlotRow(date, k, p, 'lm', 'Main')}
+        ${kfSlotRow(date, k, p, 'ls', 'Veg & fruit')}
+        ${kfSlotRow(date, k, p, 'ln', 'Snack')}
       </div>`;
     }).join('')}
-    <div class="hint">🍽️ หลักจานสุขภาพ (Canada's Food Guide): ผัก-ผลไม้ครึ่งจาน ธัญพืช ¼ โปรตีน ¼ และดื่มน้ำเปล่า · แตะ 😋🙂🙅 หลังมื้อ แอปจะจำว่าลูกชอบเมนูไหน</div>
+    <div class="hint">🍽️ Healthy plate (Canada's Food Guide): ½ vegetables & fruit, ¼ whole grains, ¼ protein, and water to drink · tap 😋🙂🙅 after meals and the app learns what your kids like</div>
     <div class="actions">
-      <button class="btn green" onclick="kfIngSheet(['${date}'])">🛒 ของที่ต้องใช้</button>
-      <button class="btn blue" onclick="kfAiSheet()">✨ ไอเดียจาก AI</button>
+      <button class="btn green" onclick="kfIngSheet(['${date}'])">🛒 Ingredients needed</button>
+      <button class="btn blue" onclick="kfAiSheet()">✨ AI ideas</button>
     </div>`;
 }
 
@@ -551,40 +569,40 @@ function kfViewWeek() {
   const filled = school.filter(d => kids.every(k => { const p = kfPlan(d, k.id); return p && Object.keys(KF_SLOTS).every(s => p[s]); })).length;
   return `
     <div class="kfdate">
-      <button onclick="kfWeekGo(-1)" aria-label="สัปดาห์ก่อน">‹</button>
+      <button onclick="kfWeekGo(-1)" aria-label="Previous week">‹</button>
       <div><b>${kfFmt(days[0], { day: 'numeric', month: 'short' })} – ${kfFmt(days[6], { day: 'numeric', month: 'short' })}</b>
-        <small>${KF.weekOff === 0 ? (kfD(todayStr()).getDay() % 6 === 0 ? 'สัปดาห์หน้า (Sunday prep)' : 'สัปดาห์นี้') : KF.weekOff > 0 ? `อีก ${KF.weekOff} สัปดาห์` : `${-KF.weekOff} สัปดาห์ก่อน`} · พร้อมแล้ว ${filled}/5 วันเรียน</small></div>
-      <button onclick="kfWeekGo(1)" aria-label="สัปดาห์ถัดไป">›</button>
+        <small>${KF.weekOff === 0 ? (kfD(todayStr()).getDay() % 6 === 0 ? 'Next week (Sunday prep)' : 'This week') : KF.weekOff > 0 ? `In ${KF.weekOff} week${KF.weekOff === 1 ? '' : 's'}` : `${-KF.weekOff} week${KF.weekOff === -1 ? '' : 's'} ago`} · ${filled}/5 school days ready</small></div>
+      <button onclick="kfWeekGo(1)" aria-label="Next week">›</button>
     </div>
-    <button class="btn purple" style="margin:0 0 8px" onclick="kfWeekFill(false)">✨ จัดเมนูวันที่ยังว่าง (จ–ศ)</button>
+    <button class="btn purple" style="margin:0 0 8px" onclick="kfWeekFill(false)">✨ Plan the empty days (Mon–Fri)</button>
     <div class="actions" style="margin:0 0 12px">
-      <button class="btn green" onclick="kfIngSheet(${esc(JSON.stringify(school))})">🛒 ของที่ต้องใช้</button>
-      <button class="btn blue" onclick="kfPrepSheet()">🧑‍🍳 เตรียมล่วงหน้า</button>
+      <button class="btn green" onclick="kfIngSheet(${esc(JSON.stringify(school))})">🛒 Ingredients needed</button>
+      <button class="btn blue" onclick="kfPrepSheet()">🧑‍🍳 Prep ahead</button>
     </div>
     ${days.map(d => {
       const off = !kfIsSchool(d), isToday = d === todayStr();
       const any = kids.some(k => kfPlan(d, k.id));
       return `<div class="kfday ${off ? 'off' : ''} ${isToday ? 'now' : ''}" onclick="kfDateSet('${d}')">
-        <div class="kfday-h"><b>${kfFmt(d, { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${isToday ? 'วันนี้ ' : ''}${off ? '🏠' : '🎒'} ›</span></div>
+        <div class="kfday-h"><b>${kfFmt(d, { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${isToday ? 'Today ' : ''}${off ? '🏠' : '🎒'} ›</span></div>
         ${any ? kids.map(k => {
           const p = kfPlan(d, k.id) || {};
           const nm = s => { const m = kfMenu(p[s]); return m ? esc(m.name) : '<span style="color:var(--muted)">–</span>'; };
           return `<div class="kfday-k">${kids.length > 1 ? `<b>${esc(k.emoji || '🧒')} ${esc(k.name)}</b>` : ''}
             <div>🌅 ${nm('b')}</div><div>${off ? '🍽️' : '🍱'} ${nm('lm')} · ${nm('ls')} · ${nm('ln')}</div></div>`;
-        }).join('') : `<div class="meta">${off ? 'วันหยุด — แตะเพื่อวางแผน' : 'ยังไม่ได้วางแผน'}</div>`}
+        }).join('') : `<div class="meta">${off ? 'Day off — tap to plan' : 'Not planned yet'}</div>`}
       </div>`;
     }).join('')}`;
 }
 
 function kfViewMenus() {
   const f = KF.mFilter;
-  const chips = [['all', 'ทั้งหมด'], ['b', '🌅 เช้า'], ['l', '🍱 จานหลัก'], ['s', '🥕 ผัก-ผลไม้'], ['n', '🧃 ของว่าง'], ['mine', '⭐ ของฉัน'], ['hidden', '🙈 ซ่อน']];
+  const chips = [['all', 'All'], ['b', '🌅 Breakfast'], ['l', '🍱 Mains'], ['s', '🥕 Veg & fruit'], ['n', '🧃 Snacks'], ['mine', '⭐ Mine'], ['hidden', '🙈 Hidden']];
   return `
-    <input class="search" type="search" placeholder="🔍 ค้นหาเมนู / วัตถุดิบ..." value="${esc(KF.mQ)}" oninput="KF.mQ=this.value;$('kfMenuList').innerHTML=kfMenuListHTML()" style="margin-top:12px">
+    <input class="search" type="search" placeholder="🔍 Search menus / ingredients..." value="${esc(KF.mQ)}" oninput="KF.mQ=this.value;$('kfMenuList').innerHTML=kfMenuListHTML()" style="margin-top:12px">
     <div class="chips">${chips.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" onclick="KF.mFilter='${k}';render()">${l}</button>`).join('')}</div>
     <div class="actions" style="margin:0 0 12px">
-      <button class="btn green" onclick="kfMenuEdit()">➕ เพิ่มเมนูของฉัน</button>
-      <button class="btn blue" onclick="kfAiSheet()">✨ ไอเดียจาก AI</button>
+      <button class="btn green" onclick="kfMenuEdit()">➕ Add my own menu</button>
+      <button class="btn blue" onclick="kfAiSheet()">✨ AI ideas</button>
     </div>
     <div id="kfMenuList">${kfMenuListHTML()}</div>`;
 }
@@ -597,10 +615,10 @@ function kfMenuListHTML() {
   return `${list.length ? list.map(m => {
       const fb = kids.map(k => stats[k.id][m.id]).filter(Boolean).reduce((a, e) => ({ all: a.all + e.all, none: a.none + e.none }), { all: 0, none: 0 });
       return `<div class="row" onclick="kfMenuSheet('${m.id}')" style="cursor:pointer">
-        <div class="row-main"><div class="name" style="white-space:normal">${esc(m.name)}${m.builtin ? '' : m.src === 'ai' ? ' <span class="kfa ai">AI</span>' : ' <span class="kfa me">ของฉัน</span>'}</div>
+        <div class="row-main"><div class="name" style="white-space:normal">${esc(m.name)}${m.builtin ? '' : m.src === 'ai' ? ' <span class="kfa ai">AI</span>' : ' <span class="kfa me">Mine</span>'}</div>
           <div class="meta" style="white-space:normal">${[...m.slots].map(s => KF_TYPE_LABEL[s].split(' ')[0]).join('')} · ${kfMenuMeta(m, null)}${fb.all || fb.none ? ` · 😋${fb.all} 🙅${fb.none}` : ''}</div>
           ${(m.a || []).length ? `<div>${kfAllergenTags(m)}</div>` : ''}</div></div>`;
-    }).join('') : '<div class="empty">ไม่พบเมนู</div>'}`;
+    }).join('') : '<div class="empty">No menus found</div>'}`;
 }
 
 function kfViewKids() {
@@ -613,62 +631,62 @@ function kfViewKids() {
       const no = ranked.filter(x => x.s < 0).sort((a, b) => a.s - b.s).slice(0, 4);
       return `<div class="panel" onclick="kfKidSheet('${k.id}')" style="cursor:pointer">
         <div class="kfhead"><span style="font-size:30px">${esc(k.emoji || '🧒')}</span>
-          <div style="flex:1"><b>${esc(k.name)}</b><div class="meta">${kfAgeText(k) || 'ยังไม่ได้ใส่วันเกิด'}</div></div><span style="color:var(--muted)">แก้ไข ›</span></div>
-        <div class="meta" style="white-space:normal">แพ้: ${(k.allergies || []).map(a => KF_ALLERGENS[a]).join(', ') || 'ไม่มี'}</div>
-        <div class="meta" style="white-space:normal">ไม่กิน: ${(k.avoid || []).map(esc).join(', ') || '-'}${k.nutFree ? ' · 🏫 โรงเรียนห้ามถั่ว' : ''}</div>
-        ${fav.length ? `<div class="meta" style="white-space:normal;margin-top:6px">😋 ชอบ: ${fav.map(x => esc(x.m.name)).join(', ')}</div>` : ''}
-        ${no.length ? `<div class="meta" style="white-space:normal">🙅 ไม่ค่อยกิน: ${no.map(x => esc(x.m.name)).join(', ')}</div>` : ''}
+          <div style="flex:1"><b>${esc(k.name)}</b><div class="meta">${kfAgeText(k) || 'No birth date yet'}</div></div><span style="color:var(--muted)">Edit ›</span></div>
+        <div class="meta" style="white-space:normal">Allergies: ${(k.allergies || []).map(a => KF_ALLERGENS[a]).join(', ') || 'none'}</div>
+        <div class="meta" style="white-space:normal">Won't eat: ${(k.avoid || []).map(esc).join(', ') || '-'}${k.nutFree ? ' · 🏫 Nut-free school' : ''}</div>
+        ${fav.length ? `<div class="meta" style="white-space:normal;margin-top:6px">😋 Likes: ${fav.map(x => esc(x.m.name)).join(', ')}</div>` : ''}
+        ${no.length ? `<div class="meta" style="white-space:normal">🙅 Rarely eats: ${no.map(x => esc(x.m.name)).join(', ')}</div>` : ''}
       </div>`;
     }).join('')}
-    <button class="btn blue" style="margin:0 0 12px" onclick="kfKidSheet()">➕ เพิ่มลูก</button>
-    <div class="panel"><h3>⚙️ ตั้งค่าการจัดเมนู</h3>
-      <label class="switchrow"><span>ทำเมนูเดียวกันให้ลูกทุกคน<small>มื้อเช้าและจานหลัก ถ้าทุกคนกินได้ (ทำครั้งเดียว ประหยัดเวลา)</small></span>
+    <button class="btn blue" style="margin:0 0 12px" onclick="kfKidSheet()">➕ Add a child</button>
+    <div class="panel"><h3>⚙️ Planning settings</h3>
+      <label class="switchrow"><span>Same menu for all kids<small>Breakfast and main, when everyone can eat it (cook once, save time)</small></span>
         <input type="checkbox" ${cfg.same !== false ? 'checked' : ''} onchange="kfPut('cfg',{...kfCfg(),same:this.checked})"><i></i></label>
     </div>
-    <div class="panel"><h3>✨ AI ช่วยคิดเมนู</h3>
-      <div class="hint">ใช้ Claude API ของคุณเอง ใส่ API key จาก console.anthropic.com คีย์เก็บไว้ในเครื่องนี้เท่านั้น ไม่ส่งขึ้น Sync และไม่แชร์กับคนในบ้าน</div>
+    <div class="panel"><h3>✨ AI menu ideas</h3>
+      <div class="hint">Uses your own Claude API key from console.anthropic.com. The key is stored on this device only — it is never synced or shared with your household</div>
       <label class="field"><span>API key</span><input id="kf_key" type="password" autocomplete="off" placeholder="sk-ant-..." value="${esc(localStorage.getItem('kfAiKey') || '')}"></label>
-      <label class="field"><span>โมเดล</span><select id="kf_model">${Object.entries(KF_MODELS).map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('kfAiModel') || 'claude-haiku-5-5') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <button class="btn green" onclick="kfSaveKey()">💾 บันทึก</button>
+      <label class="field"><span>Model</span><select id="kf_model">${Object.entries(KF_MODELS).map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('kfAiModel') || 'claude-haiku-5-5') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button class="btn green" onclick="kfSaveKey()">💾 Save</button>
     </div>
-    <div class="hint">⚠️ ตัวกรองอาหารที่แพ้เป็นตัวช่วยเท่านั้น ส่วนผสมจริงขึ้นกับยี่ห้อและสูตร โปรดอ่านฉลากทุกครั้ง ถ้าลูกแพ้รุนแรงให้ปรึกษาแพทย์หรือนักโภชนาการ</div>`;
+    <div class="hint">⚠️ The allergy filter is only a helper. Real ingredients depend on the brand and recipe — always read the label. For severe allergies, talk to a doctor or dietitian</div>`;
 }
 function kfSaveKey() {
   try { localStorage.setItem('kfAiKey', $('kf_key').value.trim()); localStorage.setItem('kfAiModel', $('kf_model').value); } catch (e) {}
-  toast('บันทึกแล้ว (เฉพาะเครื่องนี้)');
+  toast('Saved (this device only)');
 }
 
 // ---------- Sheets ----------
 function kfKidSheet(id) {
   const k = id ? kfKid(id) : { name: '', emoji: '👧', born: '', allergies: [], avoid: [], nutFree: true };
-  openSheet(`<h3>${id ? 'แก้ไขข้อมูลลูก' : 'เพิ่มลูก'}</h3>
-    <label class="field"><span>ชื่อเล่น</span><input id="ke_name" value="${esc(k.name)}" placeholder="เช่น น้องมิว"></label>
-    <div class="field"><span>ไอคอน</span><div class="chips" id="ke_emoji" style="margin:0">${KF_EMOJI.map(e => `<button type="button" class="chip ${k.emoji === e ? 'on' : ''}" data-v="${e}" onclick="kfOne(this)" style="font-size:20px;padding:4px 12px">${e}</button>`).join('')}</div></div>
-    <label class="field"><span>เดือน/ปีเกิด (ใช้คำนวณอายุและขนาดจาน)</span><input id="ke_born" type="month" value="${esc(k.born || '')}" max="${todayStr().slice(0, 7)}"></label>
-    <div class="field"><span>แพ้อาหาร (แตะเลือก)</span><div class="chips" id="ke_all" style="margin:0">${Object.entries(KF_ALLERGENS).map(([c, l]) =>
+  openSheet(`<h3>${id ? 'Edit child' : 'Add a child'}</h3>
+    <label class="field"><span>Name</span><input id="ke_name" value="${esc(k.name)}" placeholder="e.g. Mia"></label>
+    <div class="field"><span>Icon</span><div class="chips" id="ke_emoji" style="margin:0">${KF_EMOJI.map(e => `<button type="button" class="chip ${k.emoji === e ? 'on' : ''}" data-v="${e}" onclick="kfOne(this)" style="font-size:20px;padding:4px 12px">${e}</button>`).join('')}</div></div>
+    <label class="field"><span>Birth month/year (for age and portion size)</span><input id="ke_born" type="month" value="${esc(k.born || '')}" max="${todayStr().slice(0, 7)}"></label>
+    <div class="field"><span>Food allergies (tap to select)</span><div class="chips" id="ke_all" style="margin:0">${Object.entries(KF_ALLERGENS).map(([c, l]) =>
       `<button type="button" class="chip ${(k.allergies || []).includes(c) ? 'on' : ''}" data-v="${c}" onclick="this.classList.toggle('on')">${l}</button>`).join('')}</div></div>
-    <label class="field"><span>ไม่กิน / ไม่ชอบ (คั่นด้วยจุลภาค)</span><input id="ke_avoid" value="${esc((k.avoid || []).join(', '))}" placeholder="เช่น เห็ด, หมู, ต้นหอม"></label>
-    <label class="switchrow" style="margin-bottom:12px"><span>โรงเรียนห้ามถั่ว (nut-free)<small>กล่องข้าวและของว่างวันเรียนจะไม่มีถั่วลิสงและถั่วเปลือกแข็ง</small></span>
+    <label class="field"><span>Won't eat / dislikes (comma separated)</span><input id="ke_avoid" value="${esc((k.avoid || []).join(', '))}" placeholder="e.g. mushrooms, pork, green onion"></label>
+    <label class="switchrow" style="margin-bottom:12px"><span>Nut-free school<small>School-day lunches and snacks will have no peanuts or tree nuts</small></span>
       <input type="checkbox" id="ke_nut" ${k.nutFree ? 'checked' : ''}><i></i></label>
-    <button class="btn blue" onclick="kfKidSave('${id || ''}')">${id ? '💾 บันทึก' : '➕ เพิ่ม'}</button>
-    ${id ? `<button class="btn danger" onclick="kfKidDelete('${id}')">🗑️ ลบ</button>` : ''}`);
+    <button class="btn blue" onclick="kfKidSave('${id || ''}')">${id ? '💾 Save' : '➕ Add'}</button>
+    ${id ? `<button class="btn danger" onclick="kfKidDelete('${id}')">🗑️ Delete</button>` : ''}`);
 }
 function kfOne(el) { el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === el)); }
 const kfChipVals = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(b => b.dataset.v);
 function kfKidSave(id) {
   const name = $('ke_name').value.trim();
-  if (!name) { toast('ใส่ชื่อเล่นก่อน'); return; }
+  if (!name) { toast('Enter a name first'); return; }
   const old = id ? kfKid(id) : null, kid = old ? old.id : 'K' + Date.now();
   kfPut('kid_' + kid, {
     t: 'kid', id: kid, name, emoji: kfChipVals('ke_emoji')[0] || '🧒', born: $('ke_born').value,
     allergies: kfChipVals('ke_all'), avoid: $('ke_avoid').value.split(/[,،、\n]/).map(s => s.trim()).filter(Boolean),
     nutFree: $('ke_nut').checked, order: old ? old.order : kfKids().length
   });
-  closeSheet(); render(); toast(id ? 'บันทึกแล้ว' : `เพิ่ม ${name} แล้ว`);
+  closeSheet(); render(); toast(id ? 'Saved' : `Added ${name}`);
 }
 function kfKidDelete(id) {
   const k = kfKid(id);
-  if (!confirm(`ลบ ${k.name}? แผนอาหารและบันทึกการกินของลูกคนนี้จะถูกลบด้วย`)) return;
+  if (!confirm(`Delete ${k.name}? This child's meal plans and eating notes are deleted too`)) return;
   Object.keys(KF.docs).filter(d => KF.docs[d].t === 'plan' && KF.docs[d].kid === id).forEach(kfDel);
   kfDel('kid_' + id); closeSheet(); render();
 }
@@ -683,16 +701,16 @@ function kfChoose(date, kidId, slot) {
   const hidden = all.length - ok.length;
   KF.choose = { date, kidId, slot };
   openSheet(`<h3>${KF_TYPE_LABEL[type]} · ${esc(k.name)}</h3>
-    <div class="hint">${kfFmt(date)} · เรียงจากเมนูที่ลูกชอบและมีของในบ้าน${hidden ? ` · ซ่อน ${hidden} เมนูที่ไม่เหมาะกับ${esc(k.name)}` : ''}</div>
-    <input class="search" type="search" placeholder="🔍 ค้นหา..." oninput="kfChooseFilter(this.value)" style="margin-bottom:10px">
+    <div class="hint">${kfFmt(date)} · sorted by what your child likes and what's at home${hidden ? ` · ${hidden} menu${hidden === 1 ? '' : 's'} hidden as unsuitable for ${esc(k.name)}` : ''}</div>
+    <input class="search" type="search" placeholder="🔍 Search..." oninput="kfChooseFilter(this.value)" style="margin-bottom:10px">
     <div id="kfChooseList">${ok.map(m => {
       const e = st[m.id], f = kfStockFrac(m);
       return `<div class="row" data-q="${esc((m.name + ' ' + m.ing.join(' ')).toLowerCase())}" onclick="kfChosen('${m.id}')" style="cursor:pointer">
         <div class="row-main"><div class="name" style="white-space:normal">${esc(m.name)}</div>
-        <div class="meta" style="white-space:normal">${kfMenuMeta(m, k)}${f >= 1 ? ' · ✅ มีของครบ' : f > 0 ? ` · มีของ ${Math.round(f * 100)}%` : ''}${e && (e.all || e.none) ? ` · 😋${e.all} 🙅${e.none}` : ''}</div></div></div>`;
-    }).join('') || '<div class="empty">ไม่มีเมนูที่เหมาะ ลองเพิ่มเมนูของคุณเอง</div>'}</div>
-    <button class="btn ghost" onclick="kfChosen('')">เว้นว่างมื้อนี้</button>
-    <button class="btn green" onclick="kfMenuEdit(null,'${type}')">➕ เมนูใหม่ที่ไม่มีในรายการ</button>`);
+        <div class="meta" style="white-space:normal">${kfMenuMeta(m, k)}${f >= 1 ? ' · ✅ all at home' : f > 0 ? ` · ${Math.round(f * 100)}% at home` : ''}${e && (e.all || e.none) ? ` · 😋${e.all} 🙅${e.none}` : ''}</div></div></div>`;
+    }).join('') || '<div class="empty">No suitable menus — try adding your own</div>'}</div>
+    <button class="btn ghost" onclick="kfChosen('')">Leave this meal empty</button>
+    <button class="btn green" onclick="kfMenuEdit(null,'${type}')">➕ New menu not in the list</button>`);
 }
 function kfChooseFilter(q) {
   q = q.trim().toLowerCase();
@@ -710,17 +728,17 @@ function kfMenuSheet(id) {
   const have = { have: '✅', out: '🛒', none: '➖', pantry: '🧂' };
   openSheet(`<h3>${esc(m.name)}</h3>
     <div class="meta" style="white-space:normal;margin-bottom:8px">${[...m.slots].map(s => KF_TYPE_LABEL[s]).join(' · ')}<br>${kfMenuMeta(m, null)}</div>
-    ${(m.a || []).length ? `<div style="margin-bottom:8px">${kfAllergenTags(m)}</div>` : '<div class="hint">ไม่มีสารก่อภูมิแพ้หลักตามสูตรนี้ (ตรวจฉลากวัตถุดิบอีกครั้ง)</div>'}
-    <div class="panel" style="margin-bottom:10px"><h3>🧺 วัตถุดิบ</h3>
-      ${m.ing.map(i => { const h = kfHave(i); return `<div class="line"><span>${have[h]} ${esc(i)}</span><small style="color:var(--muted)">${{ have: 'มีในบ้าน', out: 'หมด/ต้องซื้อ', none: 'ไม่มีในคลัง', pantry: 'เครื่องปรุง' }[h]}</small></div>`; }).join('')}
+    ${(m.a || []).length ? `<div style="margin-bottom:8px">${kfAllergenTags(m)}</div>` : '<div class="hint">No major allergens in this recipe (still check ingredient labels)</div>'}
+    <div class="panel" style="margin-bottom:10px"><h3>🧺 Ingredients</h3>
+      ${m.ing.map(i => { const h = kfHave(i); return `<div class="line"><span>${have[h]} ${esc(i)}</span><small style="color:var(--muted)">${{ have: 'at home', out: 'out / to buy', none: 'not in pantry', pantry: 'staple' }[h]}</small></div>`; }).join('')}
     </div>
-    ${(m.steps || []).length ? `<div class="panel" style="margin-bottom:10px"><h3>👩‍🍳 วิธีทำ</h3>${m.steps.map((s, n) => `<div class="line" style="justify-content:flex-start;gap:8px"><b>${n + 1}.</b><span>${esc(s)}</span></div>`).join('')}</div>` : ''}
+    ${(m.steps || []).length ? `<div class="panel" style="margin-bottom:10px"><h3>👩‍🍳 Steps</h3>${m.steps.map((s, n) => `<div class="line" style="justify-content:flex-start;gap:8px"><b>${n + 1}.</b><span>${esc(s)}</span></div>`).join('')}</div>` : ''}
     ${m.tip ? `<div class="hint">💡 ${esc(m.tip)}</div>` : ''}
-    ${kids.length ? `<div class="hint">${kids.map(k => { const s = kfSafe(k, m, m.slots.includes('b') ? 'b' : 'l', todayStr()); return `${esc(k.emoji || '🧒')} ${esc(k.name)}: ${s.ok ? '✅ กินได้' : '⛔ ' + s.why}`; }).join('<br>')}</div>` : ''}
-    ${m.builtin ? `<button class="btn ghost" onclick="kfMenuEdit('${m.id}')">📝 คัดลอกไปแก้เป็นเมนูของฉัน</button>
-      <button class="btn ${hidden ? 'green' : 'danger'}" onclick="kfHide('${m.id}')">${hidden ? '👁️ เลิกซ่อน' : '🙈 ซ่อนเมนูนี้ (ไม่สุ่มอีก)'}</button>`
-      : `<button class="btn blue" onclick="kfMenuEdit('${m.id}')">✏️ แก้ไข</button>
-      <button class="btn danger" onclick="kfMenuDelete('${m.id}')">🗑️ ลบเมนู</button>`}`);
+    ${kids.length ? `<div class="hint">${kids.map(k => { const s = kfSafe(k, m, m.slots.includes('b') ? 'b' : 'l', todayStr()); return `${esc(k.emoji || '🧒')} ${esc(k.name)}: ${s.ok ? '✅ can eat' : '⛔ ' + s.why}`; }).join('<br>')}</div>` : ''}
+    ${m.builtin ? `<button class="btn ghost" onclick="kfMenuEdit('${m.id}')">📝 Copy and edit as my menu</button>
+      <button class="btn ${hidden ? 'green' : 'danger'}" onclick="kfHide('${m.id}')">${hidden ? '👁️ Unhide' : '🙈 Hide this menu (never pick it)'}</button>`
+      : `<button class="btn blue" onclick="kfMenuEdit('${m.id}')">✏️ Edit</button>
+      <button class="btn danger" onclick="kfMenuDelete('${m.id}')">🗑️ Delete menu</button>`}`);
 }
 function kfHide(id) {
   const c = kfCfg(), h = new Set(c.hidden || []);
@@ -728,7 +746,7 @@ function kfHide(id) {
   kfPut('cfg', { ...c, t: 'cfg', hidden: [...h] }); closeSheet(); render();
 }
 function kfMenuDelete(id) {
-  if (!confirm('ลบเมนูนี้? (แผนที่ใช้เมนูนี้จะแสดงว่าถูกลบ)')) return;
+  if (!confirm('Delete this menu? (Plans using it will show it as deleted)')) return;
   kfDel('menu_' + id); closeSheet(); render();
 }
 
@@ -739,20 +757,20 @@ function kfMenuEdit(id, type) {
   const m = src ? src : { name: '', slots: type || 'l', g: '', a: [], ing: [], mins: 15, f: '', tip: '', steps: [] };
   const chip = (grp, v, l, on) => `<button type="button" class="chip ${on ? 'on' : ''}" data-v="${v}" onclick="this.classList.toggle('on')">${l}</button>`;
   KF.editing = copy ? null : id;
-  openSheet(`<h3>${!src ? 'เพิ่มเมนูของฉัน' : copy ? 'เมนูของฉัน (คัดลอกจากคลัง)' : 'แก้ไขเมนู'}</h3>
-    <label class="field"><span>ชื่อเมนู</span><input id="me_name" value="${esc(m.name)}" placeholder="เช่น ข้าวผัดแฮม"></label>
-    <div class="field"><span>ใช้เป็น</span><div class="chips" id="me_slots" style="margin:0">${Object.entries(KF_TYPE_LABEL).map(([v, l]) => chip('s', v, l, m.slots.includes(v))).join('')}</div></div>
-    <div class="field"><span>หมู่อาหารที่ได้</span><div class="chips" id="me_g" style="margin:0">${Object.entries(KF_GROUPS).map(([v, l]) => chip('g', v, l, (m.g || '').includes(v))).join('')}</div></div>
-    <label class="field"><span>วัตถุดิบ (คั่นด้วยจุลภาค ใช้ชื่อเดียวกับในคลังของ จะเช็กของให้)</span><input id="me_ing" value="${esc((m.ing || []).join(', '))}" placeholder="เช่น ข้าว, ไข่, แฮม, ซีอิ๊วขาว" oninput="kfAutoAllergens()"></label>
-    <div class="field"><span>สารก่อภูมิแพ้ (ตรวจอัตโนมัติจากวัตถุดิบ แก้ได้)</span><div class="chips" id="me_a" style="margin:0">${Object.entries(KF_ALLERGENS).map(([v, l]) => chip('a', v, l, (m.a || []).includes(v))).join('')}</div></div>
+  openSheet(`<h3>${!src ? 'Add my own menu' : copy ? 'My menu (copied from the library)' : 'Edit menu'}</h3>
+    <label class="field"><span>Menu name</span><input id="me_name" value="${esc(m.name)}" placeholder="e.g. Ham fried rice"></label>
+    <div class="field"><span>Use for</span><div class="chips" id="me_slots" style="margin:0">${Object.entries(KF_TYPE_LABEL).map(([v, l]) => chip('s', v, l, m.slots.includes(v))).join('')}</div></div>
+    <div class="field"><span>Food groups</span><div class="chips" id="me_g" style="margin:0">${Object.entries(KF_GROUPS).map(([v, l]) => chip('g', v, l, (m.g || '').includes(v))).join('')}</div></div>
+    <label class="field"><span>Ingredients (comma separated — use the same names as your pantry so the app can check them)</span><input id="me_ing" value="${esc((m.ing || []).join(', '))}" placeholder="e.g. rice, eggs, ham, soy sauce" oninput="kfAutoAllergens()"></label>
+    <div class="field"><span>Allergens (auto-detected from ingredients, editable)</span><div class="chips" id="me_a" style="margin:0">${Object.entries(KF_ALLERGENS).map(([v, l]) => chip('a', v, l, (m.a || []).includes(v))).join('')}</div></div>
     <div class="grid2">
-      <label class="field"><span>เวลาทำ (นาที)</span><input id="me_mins" type="number" inputmode="numeric" value="${m.mins || ''}"></label>
+      <label class="field"><span>Prep time (min)</span><input id="me_mins" type="number" inputmode="numeric" value="${m.mins || ''}"></label>
       <div></div>
     </div>
-    <div class="field"><span>ตัวเลือก</span><div class="chips" id="me_f" style="margin:0">${[['t', '🔥 ใส่กระติกร้อน'], ['n', '🌙 เตรียมคืนก่อน'], ['p', '🧊 ทำล่วงหน้าวันหยุด'], ['c', '✂️ หั่นเล็กสำหรับเด็กเล็ก'], ['x', '⛔ ไม่ให้เด็กต่ำกว่า 4 ขวบ']].map(([v, l]) => chip('f', v, l, (m.f || '').includes(v))).join('')}</div></div>
-    <label class="field"><span>วิธีทำ (บรรทัดละขั้นตอน ไม่บังคับ)</span><textarea id="me_steps" rows="3" class="kfta">${esc((m.steps || []).join('\n'))}</textarea></label>
-    <label class="field"><span>เคล็ดลับ (ไม่บังคับ)</span><input id="me_tip" value="${esc(m.tip || '')}"></label>
-    <button class="btn blue" onclick="kfMenuSave()">💾 บันทึกเมนู</button>`);
+    <div class="field"><span>Options</span><div class="chips" id="me_f" style="margin:0">${[['t', '🔥 Hot thermos'], ['n', '🌙 Prep the night before'], ['p', '🧊 Make ahead on the weekend'], ['c', '✂️ Cut small for little ones'], ['x', '⛔ Not for under-4s']].map(([v, l]) => chip('f', v, l, (m.f || '').includes(v))).join('')}</div></div>
+    <label class="field"><span>Steps (one per line, optional)</span><textarea id="me_steps" rows="3" class="kfta">${esc((m.steps || []).join('\n'))}</textarea></label>
+    <label class="field"><span>Tip (optional)</span><input id="me_tip" value="${esc(m.tip || '')}"></label>
+    <button class="btn blue" onclick="kfMenuSave()">💾 Save menu</button>`);
   if (!src) kfAutoAllergens();
 }
 function kfAutoAllergens() {
@@ -761,9 +779,9 @@ function kfAutoAllergens() {
 }
 function kfMenuSave() {
   const name = $('me_name').value.trim();
-  if (!name) { toast('ใส่ชื่อเมนูก่อน'); return; }
+  if (!name) { toast('Enter a menu name first'); return; }
   const slots = kfChipVals('me_slots').join('');
-  if (!slots) { toast('เลือกว่าใช้เป็นมื้อไหน'); return; }
+  if (!slots) { toast('Choose which meal it is for'); return; }
   const id = KF.editing || 'M' + Date.now(), old = KF.docs['menu_' + id] || {};
   kfPut('menu_' + id, {
     ...old, t: 'menu', id, name, slots, g: kfChipVals('me_g').join(''), a: kfChipVals('me_a'),
@@ -774,10 +792,10 @@ function kfMenuSave() {
   KF.editing = null;
   const c = KF.choose;
   if (c && slots.includes(KF_SLOT_TYPE[c.slot])) { kfSetSlot(c.date, c.kidId, c.slot, id); KF.choose = null; }
-  closeSheet(); render(); toast('บันทึกเมนูแล้ว');
+  closeSheet(); render(); toast('Menu saved');
 }
 
-// Ingredients for some days → have / missing, and send the missing ones to 🛒 ต้องซื้อ
+// Ingredients for some days → have / missing, and send the missing ones to 🛒 To Buy
 function kfIngList(dates) {
   const count = {};
   dates.forEach(d => kfKids().forEach(k => {
@@ -790,26 +808,26 @@ function kfIngList(dates) {
 function kfIngSheet(dates) {
   const list = kfIngList(dates);
   KF.ingDates = dates;
-  if (!list.length) { toast('ยังไม่มีเมนูในช่วงนี้ — จัดเมนูก่อน'); return; }
+  if (!list.length) { toast('No menus planned for these days yet — plan first'); return; }
   const need = list.filter(x => x.h === 'none' || x.h === 'out');
   const label = dates.length === 1 ? kfFmt(dates[0]) : `${kfFmt(dates[0], { day: 'numeric', month: 'short' })} – ${kfFmt(dates[dates.length - 1], { day: 'numeric', month: 'short' })}`;
-  openSheet(`<h3>🛒 ของที่ต้องใช้</h3>
-    <div class="hint">${label} · เช็กกับ 📦 คลังของ · ติ๊กของที่จะซื้อแล้วกดส่งไปหน้า "ต้องซื้อ"</div>
+  openSheet(`<h3>🛒 Ingredients needed</h3>
+    <div class="hint">${label} · checked against 📦 Pantry · tick what to buy and send it to "To Buy"</div>
     ${list.map(x => {
       const it = kfFindItem(x.ing), buy = x.h === 'none' || x.h === 'out';
-      const note = { have: `✅ มี${it ? ` (${esc(it.name)}${isMisc(it) ? '' : ` ${it.amount} ${esc(it.unit)}`})` : ''}`, out: it && isLow(it) ? '🛒 อยู่ในรายการต้องซื้อแล้ว' : '⚠️ หมดแล้ว', none: 'ไม่มีในคลัง', pantry: '🧂 เครื่องปรุง (ถือว่ามี)' }[x.h];
+      const note = { have: `✅ have${it ? ` (${esc(it.name)}${isMisc(it) ? '' : ` ${it.amount} ${esc(it.unit)}`})` : ''}`, out: it && isLow(it) ? '🛒 already on the shopping list' : '⚠️ ran out', none: 'not in pantry', pantry: '🧂 staple (assumed at home)' }[x.h];
       const already = x.h === 'out' && it && isLow(it);
       return `<label class="rec ${buy && !already ? 'on' : ''}" style="display:block">
         <span class="rec-top">${buy && !already ? `<input type="checkbox" checked data-ing="${esc(x.ing)}">` : '<span style="width:22px"></span>'}
-        <span style="flex:1"><span class="name" style="font-size:15px">${esc(x.ing)}</span> <small style="color:var(--muted)">× ${x.n} มื้อ</small>
+        <span style="flex:1"><span class="name" style="font-size:15px">${esc(x.ing)}</span> <small style="color:var(--muted)">× ${x.n} meal${x.n === 1 ? '' : 's'}</small>
         <div class="meta">${note}</div></span></span></label>`;
     }).join('')}
-    ${need.length ? `<button class="btn green" onclick="kfSendShopping()">🛒 ส่งที่ติ๊กไปหน้า "ต้องซื้อ"</button>` : '<div class="empty" style="padding:14px">ของครบแล้ว ✅</div>'}
-    <div class="hint">ของมีแต่แอปหาไม่เจอ? ไปที่ 📦 คลังของ › แตะชื่อของชิ้นนั้น › ช่อง <b>ชื่อเรียก</b> ใส่ชื่อวัตถุดิบ เช่น "ไข่"</div>`);
+    ${need.length ? `<button class="btn green" onclick="kfSendShopping()">🛒 Send ticked items to "To Buy"</button>` : '<div class="empty" style="padding:14px">You have everything ✅</div>'}
+    <div class="hint">Have it but the app can't find it? Go to 📦 Pantry › tap the item › <b>Also called</b> and enter the ingredient name, e.g. "eggs"</div>`);
 }
 function kfSendShopping() {
   const picks = [...document.querySelectorAll('#sheetBody input[data-ing]:checked')].map(c => c.dataset.ing);
-  if (!picks.length) { toast('ยังไม่ได้ติ๊กของ'); return; }
+  if (!picks.length) { toast('Nothing ticked yet'); return; }
   let n = 0;
   picks.forEach((ing, k) => {
     const it = kfFindItem(ing);
@@ -824,7 +842,7 @@ function kfSendShopping() {
     }
   });
   save(); closeSheet(); render();
-  toast(n ? `เพิ่ม ${n} รายการในหน้า "ต้องซื้อ" แล้ว 🛒` : 'อยู่ในรายการต้องซื้อครบแล้ว');
+  toast(n ? `Added ${n} item${n === 1 ? '' : 's'} to "To Buy" 🛒` : 'Already all on the shopping list');
 }
 
 function kfPrepSheet() {
@@ -843,40 +861,40 @@ function kfPrepSheet() {
     });
     if (tonight.length) nights.push([kfAdd(d, -1), d, tonight]);
   });
-  openSheet(`<h3>🧑‍🍳 เตรียมล่วงหน้า</h3>
-    <div class="hint">สัปดาห์ ${kfFmt(days[0], { day: 'numeric', month: 'short' })} – ${kfFmt(days[4], { day: 'numeric', month: 'short' })}</div>
-    <div class="panel"><h3>🧊 ทำวันอาทิตย์ (เก็บตู้เย็น/แช่แข็ง)</h3>
-      ${batch.size ? [...batch.values()].map(m => `<div class="line"><span>• ${esc(m.name)}</span></div>${m.tip ? `<div class="hint" style="margin:0 0 6px 12px">${esc(m.tip)}</div>` : ''}`).join('') : '<div class="hint">ไม่มีเมนูที่ต้องทำล่วงหน้า</div>'}</div>
-    <div class="panel"><h3>🌙 เตรียมคืนก่อน</h3>
-      ${nights.length ? nights.map(([n, d, l]) => `<div class="line" style="display:block"><b>คืน${kfFmt(n, { weekday: 'long' })}</b> <small style="color:var(--muted)">สำหรับ${kfFmt(d, { weekday: 'short' })}</small><div class="meta" style="white-space:normal">${l.map(esc).join(', ')}</div></div>`).join('') : '<div class="hint">ไม่มี</div>'}</div>
-    <div class="panel"><h3>🔥 ใช้กระติกร้อน</h3>
-      <div class="hint" style="margin:0">${hot.size ? [...hot].map(d => kfFmt(d, { weekday: 'long' })).join(', ') + ' · ลวกกระติกด้วยน้ำร้อน 5 นาทีก่อนใส่อาหารร้อน' : 'ไม่มีวันที่ต้องใช้'}</div></div>
-    <button class="btn green" onclick="kfIngSheet(${esc(JSON.stringify(days))})">🛒 ดูของที่ต้องใช้ทั้งสัปดาห์</button>`);
+  openSheet(`<h3>🧑‍🍳 Prep ahead</h3>
+    <div class="hint">Week of ${kfFmt(days[0], { day: 'numeric', month: 'short' })} – ${kfFmt(days[4], { day: 'numeric', month: 'short' })}</div>
+    <div class="panel"><h3>🧊 Make on Sunday (fridge / freezer)</h3>
+      ${batch.size ? [...batch.values()].map(m => `<div class="line"><span>• ${esc(m.name)}</span></div>${m.tip ? `<div class="hint" style="margin:0 0 6px 12px">${esc(m.tip)}</div>` : ''}`).join('') : '<div class="hint">Nothing to make ahead</div>'}</div>
+    <div class="panel"><h3>🌙 Prep the night before</h3>
+      ${nights.length ? nights.map(([n, d, l]) => `<div class="line" style="display:block"><b>${kfFmt(n, { weekday: 'long' })} night</b> <small style="color:var(--muted)">for ${kfFmt(d, { weekday: 'short' })}</small><div class="meta" style="white-space:normal">${l.map(esc).join(', ')}</div></div>`).join('') : '<div class="hint">None</div>'}</div>
+    <div class="panel"><h3>🔥 Hot thermos days</h3>
+      <div class="hint" style="margin:0">${hot.size ? [...hot].map(d => kfFmt(d, { weekday: 'long' })).join(', ') + ' · preheat the thermos with boiling water for 5 minutes before filling' : 'None this week'}</div></div>
+    <button class="btn green" onclick="kfIngSheet(${esc(JSON.stringify(days))})">🛒 See ingredients for the whole week</button>`);
 }
 
 // ---------- AI ideas (Claude API, user's own key, called straight from the phone) ----------
 function kfAiSheet() {
   const key = localStorage.getItem('kfAiKey');
-  if (!kfKids().length) { toast('เพิ่มลูกก่อน'); kfGo('kids'); return; }
+  if (!kfKids().length) { toast('Add a child first'); kfGo('kids'); return; }
   if (!key) {
-    openSheet(`<h3>✨ ไอเดียจาก AI</h3>
-      <div class="hint">ต้องใส่ Claude API key ของคุณก่อน (สมัครที่ console.anthropic.com › API Keys) คีย์เก็บในเครื่องนี้เท่านั้น ค่าใช้จ่ายต่อครั้งประมาณไม่กี่เซ็นต์</div>
+    openSheet(`<h3>✨ AI ideas</h3>
+      <div class="hint">Enter your Claude API key first (from console.anthropic.com › API Keys). The key is stored on this device only. Each request costs about a few cents</div>
       <label class="field"><span>API key</span><input id="kf_key" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
-      <label class="field"><span>โมเดล</span><select id="kf_model">${Object.entries(KF_MODELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
-      <button class="btn green" onclick="kfSaveKey();kfAiSheet()">💾 บันทึกแล้วไปต่อ</button>`);
+      <label class="field"><span>Model</span><select id="kf_model">${Object.entries(KF_MODELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      <button class="btn green" onclick="kfSaveKey();kfAiSheet()">💾 Save and continue</button>`);
     return;
   }
   kfAiRender();
 }
 function kfAiRender() {
   const a = KF.ai, date = KF.date || todayStr();
-  openSheet(`<h3>✨ ไอเดียจาก AI</h3>
-    <div class="field"><span>อยากได้เมนูสำหรับ</span><div class="chips" style="margin:0">${[['b', '🌅 มื้อเช้า'], ['l', '🍱 จานหลักกล่องข้าว'], ['n', '🧃 ของว่าง']].map(([v, l]) =>
+  openSheet(`<h3>✨ AI ideas</h3>
+    <div class="field"><span>Menus for</span><div class="chips" style="margin:0">${[['b', '🌅 Breakfast'], ['l', '🍱 Lunchbox main'], ['n', '🧃 Snack']].map(([v, l]) =>
       `<button type="button" class="chip ${a.type === v ? 'on' : ''}" onclick="KF.ai.type='${v}';KF.ai.note=$('kf_note').value;kfAiRender()">${l}</button>`).join('')}</div></div>
-    <label class="field"><span>ขออะไรเพิ่มไหม (ไม่บังคับ)</span><input id="kf_note" value="${esc(a.note)}" placeholder="เช่น ใช้ไก่ที่เหลือ / ไม่เกิน 10 นาที / อาหารญี่ปุ่น"></label>
-    <label class="switchrow" style="margin-bottom:10px"><span>ใช้ของที่มีในบ้านก่อน<small>ส่งรายชื่อของในคลังไปให้ AI</small></span>
+    <label class="field"><span>Anything else? (optional)</span><input id="kf_note" value="${esc(a.note)}" placeholder="e.g. use leftover chicken / under 10 min / Japanese food"></label>
+    <label class="switchrow" style="margin-bottom:10px"><span>Use what's at home first<small>Sends your pantry item names to the AI</small></span>
       <input type="checkbox" id="kf_stock" ${a.useStock ? 'checked' : ''}><i></i></label>
-    <button class="btn purple" onclick="kfAiAsk()" ${a.busy ? 'disabled' : ''}>${a.busy ? '⏳ กำลังคิดเมนู...' : '✨ ขอไอเดีย 4 เมนู'}</button>
+    <button class="btn purple" onclick="kfAiAsk()" ${a.busy ? 'disabled' : ''}>${a.busy ? '⏳ Thinking up menus...' : '✨ Get 4 menu ideas'}</button>
     ${a.err ? `<div class="kfwarn" style="margin-top:10px">${esc(a.err)}</div>` : ''}
     ${a.list.map((m, n) => {
       const kids = kfKids(), type = a.type, slot = { b: 'b', l: 'lm', n: 'ln' }[type];
@@ -884,17 +902,17 @@ function kfAiRender() {
       return `<div class="panel" style="margin-top:12px">
         <h3>${esc(m.name)}</h3>
         <div class="meta" style="white-space:normal">${kfMenuMeta(m, null)}</div>
-        <div style="margin:6px 0">${kfAllergenTags(m) || '<span class="hint">ไม่มีสารก่อภูมิแพ้หลัก (ตามที่ AI ระบุ)</span>'}</div>
+        <div style="margin:6px 0">${kfAllergenTags(m) || '<span class="hint">No major allergens (as reported by the AI)</span>'}</div>
         <div class="meta" style="white-space:normal">🧺 ${m.ing.map(i => `${kfHave(i) === 'have' ? '✅' : ''}${esc(i)}`).join(', ')}</div>
         ${m.steps.length ? `<div class="meta" style="white-space:normal;margin-top:6px">${m.steps.map((s, i) => `${i + 1}. ${esc(s)}`).join('<br>')}</div>` : ''}
         ${m.tip ? `<div class="hint">💡 ${esc(m.tip)}</div>` : ''}
         <div class="hint">${safe.map(x => `${esc(x.k.emoji || '🧒')} ${esc(x.k.name)}: ${x.s.ok ? '✅' : '⛔ ' + x.s.why}`).join(' · ')}</div>
         <div class="actions">
-          <button class="btn ghost" onclick="kfAiSave(${n})">💾 เก็บเข้าคลัง</button>
-          <button class="btn blue" onclick="kfAiUse(${n},'${slot}')" ${safe.some(x => x.s.ok) ? '' : 'disabled'}>📅 ใช้${kfDateLabel(date)}</button>
+          <button class="btn ghost" onclick="kfAiSave(${n})">💾 Save to library</button>
+          <button class="btn blue" onclick="kfAiUse(${n},'${slot}')" ${safe.some(x => x.s.ok) ? '' : 'disabled'}>📅 Use ${kfDateLabel(date).replace(/^(Today|Tomorrow|Yesterday)$/, w => w.toLowerCase())}</button>
         </div></div>`;
     }).join('')}
-    ${a.list.length ? '<div class="hint">⚠️ AI อาจระบุส่วนผสมหรือสารก่อภูมิแพ้ไม่ครบ ตรวจวัตถุดิบและฉลากก่อนทำทุกครั้ง</div>' : ''}`);
+    ${a.list.length ? '<div class="hint">⚠️ The AI may miss ingredients or allergens. Always check ingredients and labels before cooking</div>' : ''}`);
 }
 function kfAiPrompt(type, note, useStock) {
   const kids = kfKids(), date = KF.date || todayStr();
@@ -902,21 +920,21 @@ function kfAiPrompt(type, note, useStock) {
   for (let i = -7; i <= 7; i++) kids.forEach(k => { const p = kfPlan(kfAdd(date, i), k.id); if (p) Object.keys(KF_SLOTS).forEach(s => { const m = kfMenu(p[s]); if (m && !recent.includes(m.name)) recent.push(m.name); }); });
   const stock = useStock ? items.filter(i => isMisc(i) ? !i.want : i.amount > 0).map(i => i.name).slice(0, 80) : [];
   const nut = type !== 'b' && kids.some(k => k.nutFree);
-  const what = { b: 'มื้อเช้าวันไปโรงเรียน ทำเสร็จเร็ว (ไม่เกิน 20 นาที) หรือเตรียมคืนก่อนได้', l: 'จานหลักใส่กล่องข้าวไปโรงเรียน ต้องอร่อยและปลอดภัยแม้วางไว้ถึงเที่ยง (ถ้าเป็นอาหารร้อนให้ระบุ thermos)', n: 'ของว่างใส่กล่องข้าว หยิบกินง่าย ไม่เลอะ' }[type];
-  return `คุณเป็นนักโภชนาการเด็กที่ช่วยพ่อแม่คิดเมนู ครอบครัวนี้อยู่ที่แคนาดา (หาซื้อของจาก Costco, Walmart, ร้านเอเชีย) ชอบทั้งอาหารไทยและอาหารฝรั่ง
-ขอ 4 เมนูที่ต่างกันสำหรับ: ${what}
+  const what = { b: 'a school-day breakfast that is quick to make (20 minutes or less) or can be prepped the night before', l: 'a lunchbox main for school that tastes good and stays safe until lunchtime (mark thermos if it should be packed hot)', n: 'a lunchbox snack that is easy to eat and not messy' }[type];
+  return `You are a children's nutritionist helping parents plan meals. The family lives in Canada (shops at Costco, Walmart and Asian grocery stores) and enjoys both Thai and Western food.
+Suggest 4 different menus for: ${what}
 
-ลูก:
-${kids.map(k => `- ${k.name}: อายุ ${kfAgeText(k) || 'ไม่ระบุ'}; แพ้: ${(k.allergies || []).map(a => KF_ALLERGENS[a]).join(', ') || 'ไม่มี'}; ไม่กิน: ${(k.avoid || []).join(', ') || '-'}`).join('\n')}
-${nut ? '- โรงเรียนห้ามถั่ว: ห้ามมีถั่วลิสงและถั่วเปลือกแข็งทุกชนิด (รวมเนยถั่ว นูเทลล่า กราโนล่าที่มีถั่ว)\n' : ''}${kids.some(k => kfAge(k) !== null && kfAge(k) < 4) ? '- มีเด็กอายุต่ำกว่า 4 ขวบ: หลีกเลี่ยงอาหารที่เสี่ยงติดคอ (ป๊อปคอร์น ถั่วทั้งเม็ด ลูกอม) และบอกให้หั่นชิ้นเล็ก\n' : ''}
-ทุกเมนูต้องปลอดภัยสำหรับลูกทุกคนข้างบน ห้ามมีสารที่แพ้และของที่ไม่กิน รวมถึงในซอสและเครื่องปรุง
-ยึดหลัก Canada's Food Guide: พยายามให้มีผัก-ผลไม้ ธัญพืชไม่ขัดสี และโปรตีน
-${stock.length ? `ของที่มีในบ้าน (ใช้ก่อนถ้าเหมาะ): ${stock.join(', ')}\n` : ''}${recent.length ? `เมนูที่กินไปแล้ว/วางแผนแล้วในช่วงนี้ (อย่าซ้ำ): ${recent.join(', ')}\n` : ''}${note ? `คำขอเพิ่มเติมจากพ่อแม่: ${note}\n` : ''}
-ตอบเป็น JSON object {"menus": [...]} เท่านั้น ห้ามมีข้อความอื่น แต่ละเมนูมี key:
-"name" (ชื่อเมนูภาษาไทย สั้น), "groups" (array จาก "v"=ผัก-ผลไม้, "g"=ธัญพืช/แป้ง, "p"=โปรตีนรวมนม),
-"allergens" (array ของรหัส ใส่ทุกตัวที่มีจริง รวมในซอส: "pn" ถั่วลิสง, "tn" ถั่วเปลือกแข็ง, "mk" นม, "eg" ไข่, "wh" ข้าวสาลี/กลูเตน (รวมซีอิ๊ว), "so" ถั่วเหลือง, "fi" ปลา (รวมน้ำปลา), "sh" กุ้ง/ปู/หอย (รวมซอสหอยนางรม กะปิ), "se" งา, "mu" มัสตาร์ด),
-"ing" (array ชื่อวัตถุดิบภาษาไทยสั้นๆ เช่น "ไข่", "ข้าว", "แครอท"), "mins" (นาทีที่ใช้ทำตอนเช้า), "thermos" (true ถ้าต้องใส่กระติกร้อน),
-"night_before" (true ถ้าต้องเตรียมคืนก่อน), "steps" (array 2-4 ขั้นตอนสั้นๆ ภาษาไทย), "tip" (ภาษาไทย 1 ประโยค)`;
+Kids:
+${kids.map(k => `- ${k.name}: age ${kfAgeText(k) || 'not given'}; allergies: ${(k.allergies || []).map(a => KF_ALLERGENS[a]).join(', ') || 'none'}; won't eat: ${(k.avoid || []).join(', ') || '-'}`).join('\n')}
+${nut ? '- Nut-free school: no peanuts or tree nuts of any kind (including peanut butter, Nutella, granola with nuts)\n' : ''}${kids.some(k => kfAge(k) !== null && kfAge(k) < 4) ? '- There is a child under 4: avoid choking hazards (popcorn, whole nuts, hard candy) and say to cut food small\n' : ''}
+Every menu must be safe for every child above: no allergens and nothing they won't eat, including in sauces and seasonings.
+Follow Canada's Food Guide: aim for vegetables & fruits, whole grains and protein.
+${stock.length ? `Already at home (use first when it fits): ${stock.join(', ')}\n` : ''}${recent.length ? `Menus already eaten/planned around now (don't repeat): ${recent.join(', ')}\n` : ''}${note ? `Extra request from the parents: ${note}\n` : ''}
+Reply only with a JSON object {"menus": [...]} and no other text. Each menu has the keys:
+"name" (short menu name in English), "groups" (array of "v"=vegetables & fruit, "g"=grains/starches, "p"=protein incl. dairy),
+"allergens" (array of codes, every one actually present, including in sauces: "pn" peanuts, "tn" tree nuts, "mk" milk, "eg" eggs, "wh" wheat/gluten (incl. soy sauce), "so" soy, "fi" fish (incl. fish sauce), "sh" shellfish (incl. oyster sauce, shrimp paste), "se" sesame, "mu" mustard),
+"ing" (array of short English ingredient names, lowercase, e.g. "eggs", "rice", "carrot"), "mins" (minutes of work in the morning), "thermos" (true if it should go in a hot thermos),
+"night_before" (true if it needs prep the night before), "steps" (array of 2-4 short steps in English), "tip" (one sentence in English)`;
 }
 // Shape of the AI answer (sent as output_config.format)
 const KF_AI_SCHEMA = (() => {
@@ -957,16 +975,16 @@ async function kfAiAsk() {
       })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(res.status === 401 ? 'API key ไม่ถูกต้อง (แก้ได้ที่ 👧 ลูก › AI)' : res.status === 429 ? 'เรียกถี่เกินไปหรือเครดิตหมด ลองใหม่ภายหลัง' : (data.error && data.error.message) || ('HTTP ' + res.status));
-    if (data.stop_reason === 'refusal') throw new Error('AI ไม่ตอบคำขอนี้ ลองเปลี่ยนข้อความในช่อง "ขออะไรเพิ่มไหม"');
-    if (data.stop_reason === 'max_tokens') throw new Error('AI ตอบยาวเกินกำหนด ลองอีกครั้ง หรือขอให้สั้นลงในช่อง "ขออะไรเพิ่มไหม"');
+    if (!res.ok) throw new Error(res.status === 401 ? 'Invalid API key (change it in 👧 Kids › AI)' : res.status === 429 ? 'Too many requests or out of credit — try again later' : (data.error && data.error.message) || ('HTTP ' + res.status));
+    if (data.stop_reason === 'refusal') throw new Error('The AI declined this request — try changing the "Anything else?" text');
+    if (data.stop_reason === 'max_tokens') throw new Error('The AI answer was too long — try again, or ask for shorter answers in "Anything else?"');
     const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
     let menus = null;
     try { const j = JSON.parse(text); menus = Array.isArray(j) ? j : j.menus; } catch (e) {
       const m = text.match(/\[[\s\S]*\]/);   // older replies: a bare array somewhere in the text
       if (m) try { menus = JSON.parse(m[0]); } catch (e2) {}
     }
-    if (!Array.isArray(menus)) throw new Error('AI ตอบกลับในรูปแบบที่อ่านไม่ได้ ลองอีกครั้ง' + (text ? '' : ' (ไม่มีข้อความตอบกลับ)'));
+    if (!Array.isArray(menus)) throw new Error('The AI reply could not be read — try again' + (text ? '' : ' (empty reply)'));
     a.list = menus.filter(x => x && x.name).slice(0, 6).map((x, n) => {
       const ing = (Array.isArray(x.ing) ? x.ing : []).map(String).map(s => s.trim()).filter(Boolean);
       const codes = (Array.isArray(x.allergens) ? x.allergens : []).filter(c => KF_ALLERGENS[c]);
@@ -979,9 +997,9 @@ async function kfAiAsk() {
         steps: (Array.isArray(x.steps) ? x.steps : []).map(String).slice(0, 6), tip: String(x.tip || '').slice(0, 200), src: 'ai'
       };
     });
-    if (!a.list.length) throw new Error('ไม่ได้เมนูกลับมา ลองอีกครั้ง');
+    if (!a.list.length) throw new Error('No menus came back — try again');
   } catch (e) {
-    a.err = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'เชื่อมต่อ AI ไม่ได้ ตรวจอินเทอร์เน็ต' : e.message;
+    a.err = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Could not reach the AI — check your internet' : e.message;
   }
   a.busy = false;
   if ($('backdrop').classList.contains('open')) kfAiRender();
@@ -990,7 +1008,7 @@ function kfAiSave(n) {
   const m = KF.ai.list[n]; if (!m) return null;
   const id = 'M' + m.id.slice(1);
   if (!KF.docs['menu_' + id]) { const { builtin, ...d } = m; kfPut('menu_' + id, { ...d, t: 'menu', id }); }
-  toast('เก็บเข้าคลังเมนูแล้ว ⭐');
+  toast('Saved to your menu library ⭐');
   return id;
 }
 function kfAiUse(n, slot) {
@@ -998,7 +1016,7 @@ function kfAiUse(n, slot) {
   let used = 0;
   kfKids().forEach(k => { if (kfSafe(k, m, KF.ai.type, date).ok) { kfSetSlot(date, k.id, slot, id); used++; } });
   closeSheet(); KF.sub = 'today'; render();
-  toast(`ใส่ "${m.name}" ให้ลูก ${used} คนแล้ว`);
+  toast(`Added "${m.name}" for ${used} kid${used === 1 ? '' : 's'}`);
 }
 
 // ---------- Styles ----------

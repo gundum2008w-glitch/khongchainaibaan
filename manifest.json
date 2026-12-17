@@ -1,7 +1,7 @@
 {
-  "name": "ของใช้ในบ้าน",
-  "short_name": "ของใช้ในบ้าน",
-  "description": "จัดการของใช้ในบ้าน รายการที่ต้องซื้อ และค่าใช้จ่ายรายเดือน",
+  "name": "Home Pantry",
+  "short_name": "Home Pantry",
+  "description": "Track household groceries, your shopping list and monthly spending",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
