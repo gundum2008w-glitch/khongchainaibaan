@@ -103,6 +103,10 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .switchrow input:checked+i{background:var(--green)}
 .switchrow input:checked+i::after{left:23px}
 .tag.soon{background:#ca8a04}
+.tag.exp{background:#0e7490}
+.tag.expired{background:#b91c1c}
+.remind.expired{border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.1)}
+.remind-sec{font-weight:700;margin:14px 0 6px;font-size:15px}
 .remind{background:var(--card2);border:1px solid rgba(250,204,21,.45);border-radius:14px;padding:12px;margin-bottom:10px}
 .remind.over{border-color:rgba(239,68,68,.6)}
 .remind .name{font-size:16px}
@@ -282,7 +286,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.11.0';
 const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
@@ -365,6 +369,8 @@ function viewInventory() {
   const needTotal = low.reduce((s, i) => s + need(i) * i.price, 0);
   const nStock = items.filter(i => !isMisc(i)).length, nMisc = items.length - nStock;
   const segLow = items.filter(i => (invKind === 'misc') === isMisc(i) && isLow(i)).length;
+  const segExp = items.filter(i => (invKind === 'misc') === isMisc(i) && expState(i)).length;
+  if (filter === 'exp' && !segExp) filter = 'all';
   return `
     <div class="stats">
       <div class="stat g"><small>Pantry value</small><b>${money(total)}</b></div>
@@ -382,20 +388,21 @@ function viewInventory() {
     <div class="chips">
       <button class="chip ${filter === 'all' ? 'on' : ''}" onclick="setFilter('all')">All ${invKind === 'misc' ? nMisc : nStock}</button>
       <button class="chip ${filter === 'low' ? 'on' : ''}" onclick="setFilter('low')">To buy ${segLow}</button>
+      ${segExp ? `<button class="chip ${filter === 'exp' ? 'on' : ''}" onclick="setFilter('exp')">🧊 Expiring ${segExp}</button>` : ''}
     </div>
     <div id="invList">${invListHTML()}</div>`;
 }
 
 function invListHTML() {
   const q = query.trim().toLowerCase();
-  const list = items.filter(i => (invKind === 'misc') === isMisc(i) && (filter === 'all' || isLow(i)) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
-  if (!list.length) return `<div class="empty">${q || filter === 'low' ? 'No items found' : invKind === 'misc' ? 'No misc items yet<br>Tap + to add, or move one from Stock (swipe left › Move)' : 'No items yet<br>Tap + to add one'}</div>`;
+  const list = items.filter(i => (invKind === 'misc') === isMisc(i) && (filter === 'all' || (filter === 'exp' ? expState(i) : isLow(i))) && (!q || i.name.toLowerCase().includes(q) || (i.barcode || '').includes(q)));
+  if (!list.length) return `<div class="empty">${q || filter !== 'all' ? 'No items found' : invKind === 'misc' ? 'No misc items yet<br>Tap + to add, or move one from Stock (swipe left › Move)' : 'No items yet<br>Tap + to add one'}</div>`;
   return list.map(i => {
     const misc = isMisc(i), low = isOut(i);
     const n = list.indexOf(i) + 1;
     const ls = lifeState(i);
-    const tag = low ? '<span class="tag">Out</span>' : i.want ? '<span class="tag want">To buy</span>'
-      : ls ? `<span class="tag soon">${ls === 'over' ? 'Due' : 'Running low'}</span>` : '';
+    const tag = (low ? '<span class="tag">Out</span>' : i.want ? '<span class="tag want">To buy</span>'
+      : ls ? `<span class="tag soon">${ls === 'over' ? 'Due' : 'Running low'}</span>` : '') + expTag(i);
     const acts = misc ? 3 : 4;
     return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}" style="--w:${acts * 74}px">
       <div class="acts">
@@ -408,7 +415,7 @@ function invListHTML() {
         ${thumbHTML(i)}
         <div class="row-main" onclick="openItemSheet(${i.id})">
           <div class="name"><span class="idx">${n}.</span>${esc(i.name)}${tag}</div>
-          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · min ${i.minAmount}`}${i.barcode ? ' · 🏷️' : ''}</div>
+          <div class="meta">${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}${misc ? '' : ` · min ${i.minAmount}`}${i.expiresOn ? ` · 🧊 ${fmtDay(new Date(i.expiresOn + 'T12:00:00').getTime())}` : ''}${i.barcode ? ' · 🏷️' : ''}</div>
         </div>
         ${misc ? '' : `<button class="qtybox" onclick="openQty(${i.id})" aria-label="Amount left"><b>${i.amount}</b><small>${esc(i.unit)}</small></button>`}
         <button class="handle" onclick="toggleSwipe(${i.id})" aria-label="Options">‹‹</button>
@@ -441,13 +448,54 @@ function dueText(i, now = Date.now()) {
   return d > 0 ? `likely runs out in ${d} day${d === 1 ? '' : 's'} (${fmtDay(dueAt(i))})` : d === 0 ? 'likely runs out today' : `${-d} day${d === -1 ? '' : 's'} overdue`;
 }
 
+// ----- 🧊 Expiry dates (fresh food in the fridge) -----
+// expiresOn = 'YYYY-MM-DD' from the pack · expWarn = days before to warn (default 2) · expDays = "keeps N days" chosen with a chip,
+// so recording a new purchase can set the next date by itself.
+const daysUntil = ymd => Math.round((new Date(ymd + 'T12:00:00') - new Date(todayStr() + 'T12:00:00')) / DAY);
+function expState(i) {
+  if (!i.expiresOn || (!isMisc(i) && !(i.amount > 0))) return null;     // nothing left → nothing to go bad
+  const d = daysUntil(i.expiresOn);
+  return d < 0 ? 'expired' : d <= (i.expWarn ?? 2) ? 'soon' : null;
+}
+const expiringItems = () => items.filter(expState).sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
+function expText(i) {
+  const d = daysUntil(i.expiresOn);
+  return d < 0 ? `expired ${-d} day${d === -1 ? '' : 's'} ago` : d === 0 ? 'expires today' : d === 1 ? 'expires tomorrow' : `expires in ${d} days`;
+}
+function expTag(i) {
+  const st = expState(i); if (!st) return '';
+  const d = daysUntil(i.expiresOn);
+  return `<span class="tag ${st === 'expired' ? 'expired' : 'exp'}">${st === 'expired' ? 'Expired' : d === 0 ? 'Exp. today' : `Exp. ${d}d`}</span>`;
+}
+function expAct(id, what) {
+  const it = items.find(x => x.id === id); if (!it) return;
+  if (what === 'edit') { closeSheet(); openItemSheet(id); return; }
+  const upd = { expiresOn: '' };
+  if (what === 'toss' && !isMisc(it)) upd.amount = 0;
+  Object.assign(it, upd);
+  if (syncing()) KSync.setFields(SYNC.hid, id, upd);
+  save();
+  toast(what === 'toss' ? `"${it.name}" thrown out${isMisc(it) ? '' : ' — set to 0'}` : `"${it.name}" — expiry cleared`);
+  openReminders(false);
+}
+
 function openReminders(auto) {
-  const list = reminderItems();
-  if (!list.length) { if (!auto) toast('Nothing running low right now ✅'); closeSheet(); render(); return; }
+  const list = reminderItems(), exp = expiringItems();
+  if (!list.length && !exp.length) { if (!auto) toast('Nothing to check right now ✅'); closeSheet(); render(); return; }
   if (auto && $('backdrop').classList.contains('open')) return;   // don't cover something the user is doing
   openSheet(`
-    <h3>⏰ Running low / worth checking</h3>
-    <div class="hint">Based on the shelf life set for each item — choose what to do</div>
+    <h3>⏰ Worth checking</h3>
+    ${exp.length ? `<div class="remind-sec">🧊 Expiring / expired</div>
+    ${exp.map(i => `<div class="remind ${expState(i) === 'expired' ? 'expired' : ''}">
+      <div class="name">${esc(i.name)}</div>
+      <div class="meta" style="white-space:normal"><b>${expText(i)}</b> (${fmtDay(new Date(i.expiresOn + 'T12:00:00').getTime())})${isMisc(i) ? '' : ` · ${i.amount} ${esc(i.unit)} left`}</div>
+      <div class="remind-acts">
+        <button class="btn" style="background:#16a34a" onclick="expAct(${i.id},'used')">✅ Used it</button>
+        <button class="btn" style="background:#dc2626" onclick="expAct(${i.id},'toss')">🗑️ Threw out</button>
+        <button class="btn ghost" onclick="expAct(${i.id},'edit')">📅 Change date</button>
+      </div></div>`).join('')}` : ''}
+    ${list.length ? `<div class="remind-sec">⏰ Running low</div>
+    <div class="hint">Based on the shelf life set for each item — choose what to do</div>` : ''}
     ${list.map(i => `<div class="remind ${lifeState(i) === 'over' ? 'over' : ''}">
       <div class="name">${esc(i.name)}</div>
       <div class="meta" style="white-space:normal">Bought ${fmtDay(i.boughtAt)} · lasts ~${i.lifeDays} days · <b>${dueText(i)}</b>${isMisc(i) ? '' : ` · ${i.amount} ${esc(i.unit)} left`}</div>
@@ -472,7 +520,7 @@ function remindAct(id, what) {
 
 // Pop up by itself when the app is opened (at most every 6 hours)
 function autoRemind() {
-  if (!reminderItems().length || $('backdrop').classList.contains('open')) return;   // don't cover a sheet that is already open
+  if ((!reminderItems().length && !expiringItems().length) || $('backdrop').classList.contains('open')) return;   // don't cover a sheet that is already open
   const last = +localStorage.getItem('remindShown') || 0;
   if (Date.now() - last < 6 * 3600 * 1000) return;
   openReminders(true);
@@ -634,6 +682,15 @@ function openItemSheet(id, preset) {
       <label class="field" style="margin:10px 0 0"><span>Last bought</span><input id="f_bought" type="date" value="${dateInput(it.boughtAt || Date.now())}" onchange="lifeHint()"></label>
       <div id="lifeHint" class="hint" style="margin:8px 0 0"></div>
     </div>
+    <div class="field expbox"><span>🧊 Expiry date <small style="color:var(--muted)">for fresh food — warns before it goes bad</small></span>
+      <div class="chips" style="margin:0 0 8px">${[[0, 'None'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']]
+        .map(([d, l]) => `<button type="button" class="chip" data-exp="${d}" onclick="pickExp(${d})">${l}</button>`).join('')}</div>
+      <div class="grid2">
+        <label class="field" style="margin:0"><span>Best before / use by</span><input id="f_exp" type="date" value="${esc(it.expiresOn || '')}" data-days="${+it.expDays || 0}" onchange="this.dataset.days=0;expHint()"></label>
+        <label class="field" style="margin:0"><span>Warn (days before)</span><input id="f_expwarn" type="number" inputmode="numeric" min="0" value="${it.expWarn ?? 2}" oninput="expHint()"></label>
+      </div>
+      <div id="expHint" class="hint" style="margin:8px 0 0"></div>
+    </div>
     <div class="field"><span>Barcode / QR</span>
       <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="Optional" inputmode="numeric" autocomplete="off">
         <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="Scan">📷</button></div></div>
@@ -641,6 +698,7 @@ function openItemSheet(id, preset) {
     ${id ? `<button class="btn ghost" onclick="shareItem(${id})">📤 Share with a friend</button>` : ''}
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ Delete this item</button>` : ''}`);
   lifeHint();
+  expHint();
   showFormPhoto(id);
 }
 
@@ -663,6 +721,21 @@ function lifeHint() {
   $('lifeHint').innerHTML = `Reminder on <b>${fmtDay(due - rem * DAY)}</b> · likely runs out around <b>${fmtDay(due)}</b>`;
 }
 
+// "3 days" etc. = keeps that long from today (and next time you record buying it)
+function pickExp(d) {
+  $('f_exp').value = d ? dateInput(Date.now() + d * DAY) : '';
+  $('f_exp').dataset.days = d;
+  expHint();
+}
+function expHint() {
+  const v = $('f_exp').value, days = +$('f_exp').dataset.days || 0;
+  document.querySelectorAll('.expbox .chip').forEach(c => c.classList.toggle('on', v ? +c.dataset.exp === days && days > 0 : c.dataset.exp === '0'));
+  if (!v) { $('expHint').textContent = 'No expiry date'; return; }
+  const d = daysUntil(v), warn = Math.max(0, parseInt($('f_expwarn').value) || 0);
+  const when = d < 0 ? `<b style="color:#fca5a5">Already expired</b>` : `Warning from <b>${fmtDay(new Date(v + 'T12:00:00').getTime() - warn * DAY)}</b> · ${d === 0 ? 'expires today' : `expires in ${d} day${d === 1 ? '' : 's'}`}`;
+  $('expHint').innerHTML = when + (days ? ` · next purchase: keeps ${days} days` : '');
+}
+
 function pickKind(k) {
   $('f_kind').dataset.kind = k;
   $('f_kind').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', (n === 1) === (k === 'misc')));
@@ -675,6 +748,9 @@ function readItemForm() {
   return {
     lifeDays: life,
     remindDays: Math.max(0, parseInt($('f_remind').value) || 0),
+    expiresOn: $('f_exp').value || '',
+    expDays: $('f_exp').value ? +$('f_exp').dataset.days || 0 : 0,
+    expWarn: Math.max(0, parseInt($('f_expwarn').value) || 0),
     boughtAt: formBoughtAt(),
     kind: $('f_kind').dataset.kind,
     name: $('f_name').value.trim(),
@@ -725,8 +801,12 @@ function shoppingText() {
 }
 
 function remindBanner() {
-  const n = reminderItems().length;
-  return n ? `<button class="remind-banner" onclick="openReminders(false)">⏰ ${n} item${n === 1 ? '' : 's'} running low / worth checking <span>View ›</span></button>` : '';
+  const n = reminderItems().length, e = expiringItems(), x = e.filter(i => expState(i) === 'expired').length;
+  const bits = [];
+  if (x) bits.push(`🧊 ${x} expired`);
+  if (e.length - x) bits.push(`🧊 ${e.length - x} expiring soon`);
+  if (n) bits.push(`⏰ ${n} running low`);
+  return bits.length ? `<button class="remind-banner" onclick="openReminders(false)">${bits.join(' · ')} <span>View ›</span></button>` : '';
 }
 
 function viewShopping() {
@@ -828,6 +908,8 @@ function saveRecord() {
     i.price = price;
     i.want = false; i.boughtAt = boughtAt; i.snoozeUntil = 0;
     const upd = { price, picked: false, want: false, boughtAt, snoozeUntil: 0 };
+    // a new pack has its own date: use "keeps N days" if the item has one, otherwise clear the old date
+    if (i.expiresOn || i.expDays) { upd.expiresOn = i.expDays ? dateInput(boughtAt + i.expDays * DAY) : ''; i.expiresOn = upd.expiresOn; }
     if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, upd); }
     else {
       i.amount = +(i.amount + qty).toFixed(2);
