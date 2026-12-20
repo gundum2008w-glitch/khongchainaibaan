@@ -299,7 +299,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.13.0';
+const APP_VERSION = '2.14.0';
 const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
@@ -712,6 +712,7 @@ function openItemSheet(id, preset) {
       <div class="add-line"><input id="f_code" value="${esc(it.barcode || '')}" placeholder="Optional" inputmode="numeric" autocomplete="off">
         <button class="btn purple" onclick="scanIntoForm(${id || 0})" aria-label="Scan">📷</button></div></div>
     <button class="btn blue" onclick="saveItem(${id || 0})">${id ? '💾 Save' : '➕ Add item'}</button>
+    ${id ? `<button class="btn purple" onclick="checkDeal(${id})">🏷️ Check deals${postal() ? ` near ${esc(postal())}` : ''}</button>` : ''}
     ${id ? `<button class="btn ghost" onclick="shareItem(${id})">📤 Share with a friend</button>` : ''}
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">🗑️ Delete this item</button>` : ''}`);
   lifeHint();
@@ -846,7 +847,7 @@ function viewShopping() {
       <div class="stat g"><small>In cart</small><b>${done} / ${low.length}</b></div>
     </div>
     <button class="btn purple" style="margin:0 0 8px" onclick="openScanner('shop')">📷 Scan what you picked</button>
-    <div class="hint">Tap an item or scan its barcode to tick it as in your cart</div>
+    <div class="hint">Tap an item or scan its barcode to tick it as in your cart · tap a price to enter a sale price · <a href="#" onclick="openDeals();return false" style="color:#c4b5fd">🏷️ check deals</a></div>
     ${Object.entries(byStore).map(([store, list]) => `
       <div class="store-h">🏪 ${esc(store)}</div>
       ${list.map(i => `<div class="row shop ${picked[i.id] ? 'done' : ''}" onclick="togglePick(${i.id})">
@@ -1052,6 +1053,12 @@ function viewSettings() {
     <div class="panel"><h3>🛒 To Buy page</h3>
       <label class="switchrow"><span>Show 📋 Copy and 📤 Share buttons<small>This device only</small></span>
         <input type="checkbox" ${showShareBtns ? 'checked' : ''} onchange="setShareBtns(this.checked)"><i></i></label>
+    </div>
+    <div class="panel"><h3>🏷️ Deals near you</h3>
+      <div class="hint" style="margin-top:0">Checks store flyers on Flipp for your area. The first 3 characters of your postal code are enough · this device only</div>
+      <div class="add-line"><input id="postalIn" value="${esc(postal())}" placeholder="e.g. N5X" maxlength="7" autocapitalize="characters" onkeydown="if(event.key==='Enter')savePostal()">
+        <button class="btn green" onclick="savePostal()">Save</button></div>
+      <button class="btn purple" style="margin-top:8px" onclick="openDeals()">🏷️ Check deals for my items</button>
     </div>
     <div class="panel"><h3>🍱 Kid Meals</h3>
       <label class="switchrow"><span>Show Kid Meals tab<small>Plan breakfasts and lunchboxes · this device only</small></span>
@@ -1596,6 +1603,7 @@ function openPrice(id) {
     <button class="btn green" onclick="savePrice(${id}, true)">🏷️ Save and tick it</button>
     <button class="btn blue" onclick="savePrice(${id}, false)">💾 Save only</button>
     ${i.salePrice > 0 ? `<button class="btn ghost" onclick="clearPrice(${id})">↩️ Back to usual price</button>` : ''}
+    <button class="btn purple" onclick="checkDeal(${id})">🏷️ Check other stores' flyers</button>
     <button class="btn ghost" onclick="closeSheet()">Cancel</button>
     <div class="hint" style="margin-top:6px">A sale price is used for this trip only — your usual price stays the same.</div>`);
   fillPhotos(); priceHint(id);
@@ -1625,15 +1633,61 @@ function clearPrice(id) {
   save(); closeSheet(); render();
 }
 
+// ---------- 🏷️ Deals near you (opens Flipp's search for the item, set to your postal code) ----------
+const postal = () => { try { return localStorage.getItem('postal') || ''; } catch (e) { return ''; } };
+function cleanPostal(v) { const p = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z]\d[A-Z](\d[A-Z]\d)?$/.test(p) ? p : (/^\d{5}$/.test(p) ? p : ''); }
+function savePostal() {
+  const p = cleanPostal($('postalIn').value);
+  if (!p) { toast('Enter a postal code like N5X (or N5X 1A1)'); return; }
+  try { localStorage.setItem('postal', p); } catch (e) {}
+  toast(`🏷️ Deals area set to ${p}`); render();
+}
+// what to type into Flipp: the item's name without sizes/pack counts ("Olive Oil 3L" → "Olive Oil");
+// Thai-only names fall back to an English "Also called" word when there is one
+function dealQuery(i) {
+  const latin = t => /[A-Za-z]/.test(t) && !/[\u0E00-\u0E7F]/.test(t);
+  let q = latin(i.name) ? i.name : ((i.tags || []).find(latin) || i.name);
+  q = q.replace(/\d+(\.\d+)?\s*(x|×)\s*\d+(\.\d+)?\s*(ml|l|g|kg|lb|lbs|oz)?\b/gi, ' ')
+       .replace(/\b\d+(\.\d+)?\s*(ml|l|g|kg|lb|lbs|oz|ct|pk|pack|pcs|pc)\b/gi, ' ')
+       .replace(/[()\[\],]/g, ' ').replace(/\s+/g, ' ').trim();
+  return q || i.name;
+}
+const dealUrl = i => `https://flipp.com/en-ca/search/${encodeURIComponent(dealQuery(i))}?postal_code=${encodeURIComponent(postal())}`;
+function checkDeal(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  if (!postal()) {
+    const p = cleanPostal(prompt('Your postal code for local flyers (first 3 characters are enough, e.g. N5X)') || '');
+    if (!p) { toast('Set your postal code in Settings › Deals near you'); return; }
+    try { localStorage.setItem('postal', p); } catch (e) {}
+  }
+  window.open(dealUrl(i), '_blank', 'noopener');
+}
+function openDeals() {
+  const waiting = waitItems(), toBuy = lowItems(), rest = items.filter(i => !isLow(i));
+  const row = i => `<div class="row" style="margin:0 0 8px">${thumbHTML(i)}
+      <div class="row-main"><div class="name">${esc(i.name)}</div>
+        <div class="meta" style="white-space:normal">Usual ${money(i.price)}/${esc(i.unit)}${i.saleTarget && i.waitSale ? ` · want ≤ <b>${money(i.saleTarget)}</b>` : ''} · searches “${esc(dealQuery(i))}”</div></div>
+      <button class="btn purple" style="margin:0;width:auto;padding:10px 12px;flex-shrink:0" onclick="checkDeal(${i.id})">🏷️ Flipp</button></div>`;
+  const sec = (title, list) => list.length ? `<div class="remind-sec">${title} (${list.length})</div>${list.map(row).join('')}` : '';
+  openSheet(`
+    <h3>🏷️ Check deals${postal() ? ` near ${esc(postal())}` : ''}</h3>
+    <div class="hint">Each button opens Flipp's flyer search for that item in your area. Found a sale? Come back and tap the price on the 🛒 To Buy list${waiting.length ? ', or 🛒 Buy now on a waiting item' : ''}.</div>
+    ${postal() ? '' : `<div class="warn" style="margin:8px 0">Set your postal code first: Settings › 🏷️ Deals near you</div>`}
+    ${sec('⏳ Waiting for a sale', waiting)}${sec('🛒 To buy', toBuy)}${sec('📦 Everything else', rest)}
+    <button class="btn ghost" onclick="closeSheet()">Close</button>`);
+  fillPhotos();
+}
+
 // ---------- ⏳ Wait for a sale ----------
 function waitHTML() {
   const w = waitItems(); if (!w.length) return '';
-  return `<div class="wait-h"><span>⏳ Waiting for a sale (${w.length})</span><small style="color:var(--muted);font-weight:400">not in this trip's total</small></div>
+  return `<div class="wait-h"><span>⏳ Waiting for a sale (${w.length})</span><button class="chip" style="margin:0" onclick="openDeals()">🏷️ Check deals</button></div>
+    <div class="hint" style="margin-top:0">Not in this trip's total</div>
     ${w.map(i => `<div class="row waiting">
       ${thumbHTML(i)}
       <div class="row-main" onclick="openWait(${i.id})"><div class="name">${esc(i.name)}</div>
         <div class="meta">Usual ${money(i.price)}/${esc(i.unit)}${i.saleTarget ? ` · buy at ≤ <b>${money(i.saleTarget)}</b>` : ''} · ${esc(i.store)}</div></div>
-      <div class="acts2"><button onclick="stopWait(${i.id})">🛒 Buy now</button></div>
+      <div class="acts2"><button style="background:#9333ea" onclick="checkDeal(${i.id})" aria-label="Check deals">🏷️</button><button onclick="stopWait(${i.id})">🛒 Buy now</button></div>
     </div>`).join('')}`;
 }
 function openWait(id) {
