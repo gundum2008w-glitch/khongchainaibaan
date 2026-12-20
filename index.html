@@ -144,6 +144,12 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .check{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;
   flex-shrink:0;font-weight:700;color:#fff}
 .row.shop{cursor:pointer}
+.pricebtn{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:1px;border:1px solid transparent;background:none;color:#fdba74;padding:4px 6px;border-radius:10px;font:inherit}
+.pricebtn b{font-size:16px}
+.pricebtn s{font-size:12px;color:var(--muted)}
+.pricebtn small{font-size:11px;color:var(--muted);font-weight:400}
+.pricebtn.sale{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.12);color:#86efac}
+.pricebtn.sale small{color:#86efac;font-weight:700}
 .waitbtn{flex-shrink:0;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;margin-left:6px}
 .wait-h{display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px;font-weight:700}
 .row.waiting{opacity:.95;border:1px dashed rgba(250,204,21,.45)}
@@ -293,7 +299,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.13.0';
 const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
@@ -341,6 +347,8 @@ const isOut = i => !isMisc(i) && i.amount < i.minAmount;
 const isLow = i => isOut(i) || !!i.want;
 const need = i => isMisc(i) ? (i.want ? 1 : 0) : Math.max(i.minAmount - i.amount, i.want ? 1 : 0, 0);
 // ⏳ "Wait for a sale": still needed, but parked off this trip's list (and its total) until the price drops
+// 🏷️ Price seen in the store today (sale) — used for this trip's total and the purchase record, then cleared
+const tripPrice = i => i.salePrice > 0 ? i.salePrice : i.price;
 const lowItems = () => items.filter(i => isLow(i) && !i.waitSale);
 const waitItems = () => items.filter(i => isLow(i) && i.waitSale);
 const opts = (list, sel) => (list.includes(sel) ? list : [sel, ...list]).map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -804,8 +812,8 @@ function shoppingText() {
   const low = lowItems();
   if (!low.length) return 'Nothing to buy ✅';
   let t = '🛒 Shopping list\n━━━━━━━━━━━━━━━━━━━━\n\n';
-  low.forEach((i, n) => { t += `${n + 1}. ${i.name} Qty ${need(i)} ${i.unit} Price: ${money(need(i) * i.price)} (${i.store})\n`; });
-  t += `\n━━━━━━━━━━━━━━━━━━━━\n💰 Total: ${money(low.reduce((s, i) => s + need(i) * i.price, 0))}`;
+  low.forEach((i, n) => { t += `${n + 1}. ${i.name} Qty ${need(i)} ${i.unit} Price: ${money(need(i) * tripPrice(i))}${i.salePrice > 0 ? ' 🏷️' : ''} (${i.store})\n`; });
+  t += `\n━━━━━━━━━━━━━━━━━━━━\n💰 Total: ${money(low.reduce((s, i) => s + need(i) * tripPrice(i), 0))}`;
   return t;
 }
 
@@ -826,7 +834,7 @@ function viewShopping() {
     <div class="hint" style="text-align:center">Items that run out or drop below their minimum show up here<br>or go to 📦 Pantry and swipe an item left › To buy</div>
     <button class="btn blue" onclick="setTab('inventory')">📦 Go to Pantry</button>
     <button class="btn green" onclick="openRecordSheet()">🧾 Record another shopping trip</button>`;
-  const total = low.reduce((s, i) => s + need(i) * i.price, 0);
+  const total = low.reduce((s, i) => s + need(i) * tripPrice(i), 0);
   const done = low.filter(i => picked[i.id]).length;
   const rem = reminderItems().length;
   const byStore = {};
@@ -845,8 +853,9 @@ function viewShopping() {
         <span class="check">${picked[i.id] ? '✓' : ''}</span>
         ${thumbHTML(i)}
         <div class="row-main"><div class="name"><span class="idx">${++n}.</span>${esc(i.name)}</div>
-          <div class="meta">Buy ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
-        <div class="price">${money(need(i) * i.price)}</div>
+          <div class="meta">Buy ${need(i)} ${esc(i.unit)} · ${money(tripPrice(i))}/${esc(i.unit)}</div></div>
+        <button class="pricebtn ${i.salePrice > 0 ? 'sale' : ''}" onclick="event.stopPropagation();openPrice(${i.id})" aria-label="Price today">
+          ${i.salePrice > 0 ? `<s>${money(need(i) * i.price)}</s>` : ''}<b>${money(need(i) * tripPrice(i))}</b><small>${i.salePrice > 0 ? `🏷️ −${Math.round((1 - i.salePrice / i.price) * 100)}%` : '✏️ price'}</small></button>
         <button class="waitbtn" onclick="event.stopPropagation();openWait(${i.id})" aria-label="Wait for a sale">⏳</button>
       </div>`).join('')}`).join('')}
     ${waitHTML()}
@@ -891,7 +900,7 @@ function openRecordSheet() {
         <span class="name">${esc(i.name)}</span></label>
       <div class="rec-inputs">
         <label><span>Qty (${esc(i.unit)})</span><input type="number" inputmode="decimal" id="rq_${i.id}" value="${need(i) || 1}" oninput="recTotal()"></label>
-        <label><span>Price/unit (${SYM[currency]})</span><input type="number" inputmode="decimal" step="0.01" id="rp_${i.id}" value="${fromBase(i.price)}" oninput="recTotal()"></label>
+        <label><span>Price/unit (${SYM[currency]})</span><input type="number" inputmode="decimal" step="0.01" id="rp_${i.id}" value="${fromBase(tripPrice(i))}" oninput="recTotal()"></label>
       </div></div>`).join('')}
     <div class="rec-sum"><span>Total</span><b id="r_total"></b></div>
     <button class="btn green" onclick="saveRecord()">✅ Save</button>`);
@@ -911,17 +920,20 @@ function recTotal() {
 
 function saveRecord() {
   const bought = [], boughtIds = new Set();
-  let total = 0;
+  let total = 0, saved = 0;
   const rd = $('r_date').value;
   const boughtAt = !rd || rd === todayStr() ? Date.now() : new Date(rd + 'T12:00:00').getTime();
   recChecked().forEach(i => {
     const qty = parseFloat($('rq_' + i.id).value) || 0;
     if (qty <= 0) return;
     const price = toBase($('rp_' + i.id).value);
-    i.price = price;
+    // paid a sale price → keep the usual price for next time; otherwise the price paid becomes the usual price
+    const onSale = i.salePrice > 0 && Math.abs(price - i.salePrice) < 0.0001;
+    if (onSale) saved += (i.price - price) * qty; else i.price = price;
+    i.salePrice = 0;
     i.want = false; i.boughtAt = boughtAt; i.snoozeUntil = 0;
     i.waitSale = false;
-    const upd = { price, picked: false, want: false, boughtAt, snoozeUntil: 0, waitSale: false };
+    const upd = { price: i.price, salePrice: 0, picked: false, want: false, boughtAt, snoozeUntil: 0, waitSale: false };
     // a new pack has its own date: use "keeps N days" if the item has one, otherwise clear the old date
     if (i.expiresOn || i.expDays) { upd.expiresOn = i.expDays ? dateInput(boughtAt + i.expDays * DAY) : ''; i.expiresOn = upd.expiresOn; }
     if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, upd); }
@@ -944,7 +956,7 @@ function saveRecord() {
   }
   picked = {};
   save(); closeSheet(); render();
-  toast(`Saved ${money(total)}`);
+  toast(`Saved ${money(total)}${saved > 0.004 ? ` · 🏷️ you saved ${money(saved)}` : ''}`);
 }
 
 // ---------- Expenses ----------
@@ -1569,6 +1581,48 @@ function applyPhotoDraft(it) {
     it.photoV = 0; it.imgUrl = '';
   } else if (photoDraftUrl && !it.photoV) it.imgUrl = photoDraftUrl;
   photoDraft = undefined; photoDraftUrl = '';
+}
+
+// ---------- 🏷️ Price today (sale found in the store) ----------
+function openPrice(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  openSheet(`
+    <h3>🏷️ Price today</h3>
+    <div class="row" style="margin:0 0 12px">${thumbHTML(i)}<div class="row-main"><div class="name">${esc(i.name)}</div>
+      <div class="meta">Usual price ${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}</div></div></div>
+    <label class="field"><span>Price on the shelf now, per ${esc(i.unit)} (${SYM[currency]})</span>
+      <input id="tp_price" type="number" inputmode="decimal" step="0.01" min="0" value="${i.salePrice > 0 ? fromBase(i.salePrice).toFixed(2) : ''}" placeholder="${fromBase(i.price).toFixed(2)}" oninput="priceHint(${id})"></label>
+    <div id="tp_hint" class="hint"></div>
+    <button class="btn green" onclick="savePrice(${id}, true)">🏷️ Save and tick it</button>
+    <button class="btn blue" onclick="savePrice(${id}, false)">💾 Save only</button>
+    ${i.salePrice > 0 ? `<button class="btn ghost" onclick="clearPrice(${id})">↩️ Back to usual price</button>` : ''}
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button>
+    <div class="hint" style="margin-top:6px">A sale price is used for this trip only — your usual price stays the same.</div>`);
+  fillPhotos(); priceHint(id);
+  setTimeout(() => $('tp_price') && $('tp_price').focus(), 250);
+}
+function priceHint(id) {
+  const i = items.find(x => x.id === id), v = parseFloat($('tp_price').value);
+  if (!(v > 0)) { $('tp_hint').textContent = ''; return; }
+  const p = toBase(v), diff = (i.price - p) * need(i);
+  $('tp_hint').innerHTML = diff > 0.004 ? `<b style="color:#86efac">You save ${money(diff)}</b> (${Math.round((1 - p / i.price) * 100)}% off)` : diff < -0.004 ? `<b style="color:#fca5a5">${money(-diff)} more than usual</b>` : 'Same as usual';
+}
+function savePrice(id, tick) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  const v = parseFloat($('tp_price').value);
+  if (!(v > 0)) { toast('Enter the price on the shelf'); return; }
+  const sp = toBase(v);
+  i.salePrice = Math.abs(sp - i.price) < 0.0001 ? 0 : sp;
+  if (syncing()) KSync.setFields(SYNC.hid, id, { salePrice: i.salePrice });
+  if (tick && !picked[id]) setPick(id, true);
+  save(); closeSheet(); render();
+  if (i.salePrice && i.salePrice < i.price) toast(`🏷️ Saving ${money((i.price - i.salePrice) * need(i))} on ${i.name}`);
+}
+function clearPrice(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  i.salePrice = 0;
+  if (syncing()) KSync.setFields(SYNC.hid, id, { salePrice: 0 });
+  save(); closeSheet(); render();
 }
 
 // ---------- ⏳ Wait for a sale ----------
