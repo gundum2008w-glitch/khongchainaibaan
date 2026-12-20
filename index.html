@@ -144,6 +144,13 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(150px + var(--sb))}
 .check{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;
   flex-shrink:0;font-weight:700;color:#fff}
 .row.shop{cursor:pointer}
+.waitbtn{flex-shrink:0;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;margin-left:6px}
+.wait-h{display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px;font-weight:700}
+.row.waiting{opacity:.95;border:1px dashed rgba(250,204,21,.45)}
+.row.waiting .meta{white-space:normal}
+.row.waiting .acts2{display:flex;gap:6px;flex-shrink:0}
+.row.waiting .acts2 button{border:none;border-radius:10px;padding:8px 10px;font-weight:700;color:#fff;background:#ea580c;font-size:13px}
+.tag.wait{background:#a16207}
 .row.done{opacity:.55}
 .row.done .check{background:var(--green);border-color:var(--green)}
 .row.done .name{text-decoration:line-through}
@@ -286,7 +293,7 @@ pre{white-space:pre-wrap;font-size:13px;color:#cbd5e1;margin:10px 0 0;font-famil
 <script>
 // ---------- Version ----------
 // Change this number every time you upload a new index.html — it also tells the service worker to refresh its cache.
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.12.0';
 const APP_DATE = 'Dec 16, 2026';
 
 // ---------- Data ----------
@@ -333,7 +340,9 @@ const isMisc = i => i.kind === 'misc';
 const isOut = i => !isMisc(i) && i.amount < i.minAmount;
 const isLow = i => isOut(i) || !!i.want;
 const need = i => isMisc(i) ? (i.want ? 1 : 0) : Math.max(i.minAmount - i.amount, i.want ? 1 : 0, 0);
-const lowItems = () => items.filter(isLow);
+// ⏳ "Wait for a sale": still needed, but parked off this trip's list (and its total) until the price drops
+const lowItems = () => items.filter(i => isLow(i) && !i.waitSale);
+const waitItems = () => items.filter(i => isLow(i) && i.waitSale);
 const opts = (list, sel) => (list.includes(sel) ? list : [sel, ...list]).map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -402,7 +411,7 @@ function invListHTML() {
     const n = list.indexOf(i) + 1;
     const ls = lifeState(i);
     const tag = (low ? '<span class="tag">Out</span>' : i.want ? '<span class="tag want">To buy</span>'
-      : ls ? `<span class="tag soon">${ls === 'over' ? 'Due' : 'Running low'}</span>` : '') + expTag(i);
+      : ls ? `<span class="tag soon">${ls === 'over' ? 'Due' : 'Running low'}</span>` : '') + (i.waitSale && isLow(i) ? '<span class="tag wait">⏳ Sale</span>' : '') + expTag(i);
     const acts = misc ? 3 : 4;
     return `<div class="swipe ${openSwipe === i.id ? 'open' : ''}" data-id="${i.id}" style="--w:${acts * 74}px">
       <div class="acts">
@@ -811,7 +820,9 @@ function remindBanner() {
 
 function viewShopping() {
   const low = lowItems();
-  if (!low.length) return `${remindBanner()}<div class="empty big"><span>✅</span><br>You have everything!</div>
+  clearStaleWaits();
+  if (!low.length) return `${remindBanner()}<div class="empty big"><span>✅</span><br>${waitItems().length ? 'Nothing to buy this trip!' : 'You have everything!'}</div>
+    ${waitHTML()}
     <div class="hint" style="text-align:center">Items that run out or drop below their minimum show up here<br>or go to 📦 Pantry and swipe an item left › To buy</div>
     <button class="btn blue" onclick="setTab('inventory')">📦 Go to Pantry</button>
     <button class="btn green" onclick="openRecordSheet()">🧾 Record another shopping trip</button>`;
@@ -836,7 +847,9 @@ function viewShopping() {
         <div class="row-main"><div class="name"><span class="idx">${++n}.</span>${esc(i.name)}</div>
           <div class="meta">Buy ${need(i)} ${esc(i.unit)} · ${money(i.price)}/${esc(i.unit)}</div></div>
         <div class="price">${money(need(i) * i.price)}</div>
+        <button class="waitbtn" onclick="event.stopPropagation();openWait(${i.id})" aria-label="Wait for a sale">⏳</button>
       </div>`).join('')}`).join('')}
+    ${waitHTML()}
     ${showShareBtns ? `<div class="actions">
       <button class="btn blue" onclick="copyText()">📋 Copy</button>
       ${navigator.share ? `<button class="btn purple" onclick="shareText()">📤 Share</button>` : ''}
@@ -907,7 +920,8 @@ function saveRecord() {
     const price = toBase($('rp_' + i.id).value);
     i.price = price;
     i.want = false; i.boughtAt = boughtAt; i.snoozeUntil = 0;
-    const upd = { price, picked: false, want: false, boughtAt, snoozeUntil: 0 };
+    i.waitSale = false;
+    const upd = { price, picked: false, want: false, boughtAt, snoozeUntil: 0, waitSale: false };
     // a new pack has its own date: use "keeps N days" if the item has one, otherwise clear the old date
     if (i.expiresOn || i.expDays) { upd.expiresOn = i.expDays ? dateInput(boughtAt + i.expDays * DAY) : ''; i.expiresOn = upd.expiresOn; }
     if (isMisc(i)) { if (syncing()) KSync.setFields(SYNC.hid, i.id, upd); }
@@ -1557,6 +1571,57 @@ function applyPhotoDraft(it) {
   photoDraft = undefined; photoDraftUrl = '';
 }
 
+// ---------- ⏳ Wait for a sale ----------
+function waitHTML() {
+  const w = waitItems(); if (!w.length) return '';
+  return `<div class="wait-h"><span>⏳ Waiting for a sale (${w.length})</span><small style="color:var(--muted);font-weight:400">not in this trip's total</small></div>
+    ${w.map(i => `<div class="row waiting">
+      ${thumbHTML(i)}
+      <div class="row-main" onclick="openWait(${i.id})"><div class="name">${esc(i.name)}</div>
+        <div class="meta">Usual ${money(i.price)}/${esc(i.unit)}${i.saleTarget ? ` · buy at ≤ <b>${money(i.saleTarget)}</b>` : ''} · ${esc(i.store)}</div></div>
+      <div class="acts2"><button onclick="stopWait(${i.id})">🛒 Buy now</button></div>
+    </div>`).join('')}`;
+}
+function openWait(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  openSheet(`
+    <h3>⏳ Wait for a sale</h3>
+    <div class="row" style="margin:0 0 12px">${thumbHTML(i)}<div class="row-main"><div class="name">${esc(i.name)}</div>
+      <div class="meta">Usual price ${money(i.price)}/${esc(i.unit)} · ${esc(i.store)}</div></div></div>
+    <div class="hint">Takes it off this trip's list and total. It stays in a “Waiting for a sale” section until you tap 🛒 Buy now.</div>
+    <label class="field"><span>Buy when it's at or below (${SYM[currency]}, optional)</span>
+      <input id="w_target" type="number" inputmode="decimal" step="0.01" min="0" placeholder="e.g. ${(fromBase(i.price) * 0.8).toFixed(2)}" value="${i.saleTarget ? fromBase(i.saleTarget).toFixed(2) : ''}"></label>
+    <button class="btn blue" onclick="saveWait(${id})">${i.waitSale ? '💾 Save' : '⏳ Wait for a sale'}</button>
+    ${i.waitSale ? `<button class="btn green" onclick="stopWait(${id})">🛒 Buy now (back to the list)</button>` : ''}
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+  fillPhotos();
+}
+function saveWait(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  const v = parseFloat($('w_target').value);
+  const upd = { waitSale: true, saleTarget: v > 0 ? toBase(v) : 0, waitSince: i.waitSale ? (i.waitSince || Date.now()) : Date.now(), picked: false };
+  Object.assign(i, upd); delete picked[id];
+  if (syncing()) KSync.setFields(SYNC.hid, id, upd);
+  save(); closeSheet(); render();
+  toast(`⏳ "${i.name}" is waiting for a sale`);
+}
+function stopWait(id) {
+  const i = items.find(x => x.id === id); if (!i) return;
+  const upd = { waitSale: false };
+  Object.assign(i, upd);
+  if (syncing()) KSync.setFields(SYNC.hid, id, upd);
+  save(); closeSheet(); render();
+  toast(`🛒 "${i.name}" is back on the list`);
+}
+// once an item is no longer needed (bought, topped up, un-marked), forget that it was waiting
+function clearStaleWaits() {
+  items.filter(i => i.waitSale && !isLow(i)).forEach(i => {
+    i.waitSale = false;
+    if (syncing()) KSync.setFields(SYNC.hid, i.id, { waitSale: false });
+    save();
+  });
+}
+
 // ---------- 📤 Share one item with a friend (outside the household) ----------
 // The item travels inside the link (#item=…), so nothing is uploaded anywhere. The photo is attached to the message when the phone allows it.
 const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1568,12 +1633,12 @@ function shareLink(i) {
   if (i.imgUrl) d.i = i.imgUrl;
   return location.origin + location.pathname + '#item=' + b64u(JSON.stringify(d));
 }
-function shareText(i, link) {
+function itemShareText(i, link) {
   return `🛒 ${i.name}\n💲 ${i.price ? money(i.price) + ' / ' + i.unit : '—'} · ${i.store}${i.barcode ? '\n🔖 Barcode ' + i.barcode : ''}\n\n➕ Add it to your Home Pantry:\n${link}`;
 }
 async function shareItem(id) {
   const i = items.find(x => x.id === id); if (!i) return;
-  const link = shareLink(i), text = shareText(i, link);
+  const link = shareLink(i), text = itemShareText(i, link);
   let files;
   const rec = await photoRecord(i);
   if (rec && rec.data) {
@@ -1586,9 +1651,9 @@ async function shareItem(id) {
       return;
     } catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  copyText(text, 'Copied ✅ Paste it to your friend');
+  copyStr(text, 'Copied ✅ Paste it to your friend');
 }
-function copyText(t, msg) {
+function copyStr(t, msg) {
   const done = () => toast(msg);
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done)); else fallbackCopy(t, done);
 }
@@ -1624,7 +1689,7 @@ function openShared(it) {
     <button class="btn blue" onclick="acceptShared()">➕ Add to my pantry</button>
     ${have ? `<button class="btn ghost" onclick="openItemSheet(${have.id})">✏️ Open my ${esc(have.name)}</button>` : ''}
     ${iosSafari ? `<div class="hint" style="margin-top:6px">Use Home Pantry from your Home Screen? Safari keeps a separate copy. Tap <b>📋 Copy</b>, open the app, tap <b>+</b> › <b>📥 Paste shared item</b>.</div>
-      <button class="btn ghost" onclick="copyText(shareLink(sharedIn), 'Copied — now open the Home Pantry app')">📋 Copy</button>` : ''}
+      <button class="btn ghost" onclick="copyStr(shareLink(sharedIn), 'Copied — now open the Home Pantry app')">📋 Copy</button>` : ''}
     <div class="hint" style="margin-top:6px">Got a photo with it? Save it, then add it with 📷 Add photo.</div>
     <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
 }
